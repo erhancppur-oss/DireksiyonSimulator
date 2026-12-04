@@ -16,3 +16,6 @@ keystore.properties
 
 # release bundles
 store/*.aab
+
+# raw emulator captures
+store/raw/

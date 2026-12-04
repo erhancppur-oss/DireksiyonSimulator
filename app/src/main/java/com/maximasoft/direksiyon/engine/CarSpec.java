@@ -1,0 +1,47 @@
+package com.maximasoft.direksiyon.engine;
+
+/** Vehicle types. The first five can be chosen by the learner. */
+public final class CarSpec {
+    public static final int HATCH = 0, SEDAN = 1, SUV = 2, VAN = 3, EV = 4,
+            TAXI = 5, MINIBUS = 6, BUS = 7, TRUCK = 8, AMBULANCE = 9;
+
+    public final int id;
+    public final String name, desc;
+    public final float len, width, height, accel, top;
+    public final boolean manualDefault;
+    public final float[] fixedColor;
+
+    CarSpec(int id, String name, String desc, float len, float width, float height, float accel, float topKmh,
+            boolean manual, float[] fixed) {
+        this.id = id;
+        this.name = name;
+        this.desc = desc;
+        this.len = len;
+        this.width = width;
+        this.height = height;
+        this.accel = accel;
+        this.top = topKmh / 3.6f;
+        this.manualDefault = manual;
+        this.fixedColor = fixed;
+    }
+
+    public static final CarSpec[] ALL = {
+            new CarSpec(HATCH, "Kompakt Hatchback", "Sürücü kurslarının en yaygın aracı. Küçük, çevik, park etmesi kolay.", 4.05f, 1.75f, 1.48f, 2.6f, 180, true, null),
+            new CarSpec(SEDAN, "Sedan", "Türkiye'de en çok satılan gövde tipi. Uzun bagaj, dengeli sürüş.", 4.55f, 1.79f, 1.47f, 2.7f, 190, true, null),
+            new CarSpec(SUV, "SUV", "Yüksek oturuş, geniş görüş. Ağır olduğu için fren mesafesi biraz uzundur.", 4.45f, 1.85f, 1.66f, 2.5f, 185, false, null),
+            new CarSpec(VAN, "Hafif Ticari (B sınıfı)", "Aileler ve esnafın sevdiği kutu gövde. Uzun ve yüksek, dönüşlere dikkat.", 4.40f, 1.83f, 1.84f, 2.1f, 165, true, null),
+            new CarSpec(EV, "Elektrikli Otomobil", "Sessiz ve güçlü hızlanma. Otomatik şanzıman, motor stop etmez.", 4.60f, 1.89f, 1.60f, 3.3f, 185, false, null),
+            new CarSpec(TAXI, "Taksi", "", 4.55f, 1.79f, 1.47f, 2.5f, 180, false, new float[]{0.98f, 0.8f, 0.05f}),
+            new CarSpec(MINIBUS, "Dolmuş", "", 6.0f, 2.0f, 2.4f, 1.8f, 120, false, new float[]{0.92f, 0.92f, 0.9f}),
+            new CarSpec(BUS, "Otobüs", "", 12.0f, 2.55f, 3.1f, 1.2f, 90, false, new float[]{0.2f, 0.55f, 0.35f}),
+            new CarSpec(TRUCK, "Kamyonet", "", 6.5f, 2.1f, 2.6f, 1.5f, 110, false, null),
+            new CarSpec(AMBULANCE, "Ambulans", "", 5.6f, 2.0f, 2.5f, 2.6f, 150, false, new float[]{0.97f, 0.97f, 0.97f}),
+    };
+
+    public static final int PLAYABLE = 5;
+
+    public static final float[][] PLAYER_COLORS = {
+            {0.85f, 0.1f, 0.12f}, {0.95f, 0.95f, 0.96f}, {0.1f, 0.25f, 0.6f}, {0.12f, 0.12f, 0.13f},
+            {0.6f, 0.62f, 0.66f}, {0.1f, 0.5f, 0.35f}, {0.95f, 0.55f, 0.1f}, {0.45f, 0.2f, 0.6f}};
+    public static final String[] COLOR_NAMES = {"Kırmızı", "Beyaz", "Lacivert", "Siyah", "Gümüş", "Yeşil", "Turuncu", "Mor"};
+}

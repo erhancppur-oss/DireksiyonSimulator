@@ -1,0 +1,81 @@
+package com.maximasoft.direksiyon;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.maximasoft.direksiyon.engine.CarSpec;
+
+/** Settings and progress. */
+public final class Prefs {
+    private static SharedPreferences sp;
+
+    public static void init(Context c) {
+        if (sp == null) sp = c.getApplicationContext().getSharedPreferences("direksiyon", Context.MODE_PRIVATE);
+    }
+
+    private static boolean b(String k, boolean d) { return sp.getBoolean(k, d); }
+    private static void pb(String k, boolean v) { sp.edit().putBoolean(k, v).apply(); }
+    private static int i(String k, int d) { return sp.getInt(k, d); }
+    private static void pi(String k, int v) { sp.edit().putInt(k, v).apply(); }
+
+    // ---- vehicle ----
+    public static int car() { return i("car", CarSpec.HATCH); }
+    public static void setCar(int v) { pi("car", v); }
+    public static int color() { return i("color", 0); }
+    public static void setColor(int v) { pi("color", v); }
+    public static boolean manual() { return b("manual", false); }
+    public static void setManual(boolean v) { pb("manual", v); }
+    /** SUV and EV and the last four colours are unlocked with a rewarded ad. */
+    public static boolean carUnlocked(int car) { return car == CarSpec.HATCH || car == CarSpec.SEDAN || car == CarSpec.VAN || b("car_un_" + car, false); }
+    public static void unlockCar(int car) { pb("car_un_" + car, true); }
+    public static boolean colorUnlocked(int c) { return c < 4 || b("col_un", false); }
+    public static void unlockColors() { pb("col_un", true); }
+
+    // ---- instructor voice ----
+    public static boolean voice() { return b("voice", true); }
+    public static void setVoice(boolean v) { pb("voice", v); }
+    public static int persona() { return i("persona", 0); }
+    public static void setPersona(int v) { pi("persona", v); }
+    public static int dialect() { return i("dialect", 0); }
+    public static void setDialect(int v) { pi("dialect", v); }
+    public static int speechSpeed() { return i("speed", 1); }
+    public static void setSpeechSpeed(int v) { pi("speed", v); }
+    public static String voiceName() { return sp.getString("voice_name", ""); }
+    public static void setVoiceName(String v) { sp.edit().putString("voice_name", v).apply(); }
+    /** 0 = ince, 1 = normal, 2 = kalın */
+    public static int tone() { return i("tone", 1); }
+    public static void setTone(int v) { pi("tone", v); }
+    public static float toneFactor() { int t = tone(); return t == 0 ? 1.2f : t == 2 ? 0.82f : 1f; }
+    public static boolean detailed() { return b("detailed", true); }
+    public static void setDetailed(boolean v) { pb("detailed", v); }
+    public static boolean praise() { return b("praise", true); }
+    public static void setPraise(boolean v) { pb("praise", v); }
+
+    // ---- game ----
+    public static boolean sfx() { return b("sfx", true); }
+    public static void setSfx(boolean v) { pb("sfx", v); }
+    public static boolean vibration() { return b("vibe", true); }
+    public static void setVibration(boolean v) { pb("vibe", v); }
+    public static int camera() { return i("cam", 0); }
+    public static void setCamera(int v) { pi("cam", v); }
+    public static boolean mirror() { return b("mirror", true); }
+    public static void setMirror(boolean v) { pb("mirror", v); }
+    public static boolean stopOnRed() { return b("stop_red", true); }
+    public static void setStopOnRed(boolean v) { pb("stop_red", v); }
+
+    // ---- progress ----
+    public static int bestScore(String lesson) { return i("best_" + lesson, -1); }
+    public static boolean passed(String lesson) { return b("pass_" + lesson, false); }
+    public static void saveResult(String lesson, int score, boolean passed) {
+        SharedPreferences.Editor e = sp.edit();
+        if (score > bestScore(lesson)) e.putInt("best_" + lesson, score);
+        if (passed) e.putBoolean("pass_" + lesson, true);
+        e.putInt("drives", drives() + 1);
+        e.apply();
+    }
+    public static int drives() { return i("drives", 0); }
+    public static int quizBest() { return i("quiz_best", 0); }
+    public static void setQuizBest(int v) { if (v > quizBest()) pi("quiz_best", v); }
+    public static boolean introSeen() { return b("intro", false); }
+    public static void setIntroSeen() { pb("intro", true); }
+}

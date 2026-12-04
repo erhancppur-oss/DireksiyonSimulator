@@ -23,7 +23,7 @@ $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
 
 Release için `keystore.properties` (git'e eklenmez) ve gerçek AdMob kimlikleri gerekir:
 `-PADMOB_APP_ID=... -PADMOB_BANNER=... -PADMOB_INTERSTITIAL=... -PADMOB_REWARDED=...`
-(şu an test kimlikleri kullanılıyor).
+(release varsayılanı gerçek kimliklerdir; debug her zaman Google test kimliklerini kullanır).
 
 ## Kod yapısı
 

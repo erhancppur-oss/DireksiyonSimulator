@@ -10,9 +10,11 @@ import android.util.SparseArray;
 import android.view.MotionEvent;
 import android.view.View;
 
+import com.maximasoft.direksiyon.engine.Incident;
 import com.maximasoft.direksiyon.engine.Player;
 import com.maximasoft.direksiyon.engine.RoadNetwork;
 import com.maximasoft.direksiyon.engine.Rule;
+import com.maximasoft.direksiyon.engine.T;
 import com.maximasoft.direksiyon.engine.Vehicle;
 import com.maximasoft.direksiyon.engine.World;
 import com.maximasoft.direksiyon.render.GameRenderer;
@@ -30,7 +32,7 @@ public final class HudView extends View {
 
     static final int B_STEER_L = 1, B_STEER_R = 2, B_GAS = 3, B_BRAKE = 4, B_CLUTCH = 5, B_SIG_L = 6, B_SIG_R = 7,
             B_MIRROR = 8, B_HORN = 9, B_BELT = 10, B_ENGINE = 11, B_HANDBRAKE = 12, B_LOW = 13, B_HIGH = 14,
-            B_HAZARD = 15, B_PAUSE = 16, B_CAM = 17, B_SEAT = 18, B_MIRRORS = 19, B_GEAR = 100;
+            B_HAZARD = 15, B_PAUSE = 16, B_CAM = 17, B_SEAT = 18, B_MIRRORS = 19, B_STALK = 20, B_GEAR = 100;
 
     static final class Btn {
         int id;
@@ -53,15 +55,28 @@ public final class HudView extends View {
 
     static final class Toast {
         Rule rule;
-        String detail;
+        String detail, detailEn;
         long at;
     }
+
+    // indicator stalk drag state
+    private int stalkPointer = -1;
+    private float stalkStartY, stalkDrag;
+    private boolean stalkActed;
 
     private final ArrayList<Toast> toasts = new ArrayList<>();
     private String praise = "";
     private long praiseAt;
     private String lastHint = "";
     private long hintAt;
+    private volatile String subtitle = "";
+    private volatile long subtitleAt;
+
+    /** Subtitle of what the instructor says (in the menu language). */
+    public void showSubtitle(String s) {
+        subtitle = s == null ? "" : s;
+        subtitleAt = System.currentTimeMillis();
+    }
 
     public HudView(Context c, World w, GameRenderer r, Host host) {
         super(c);
@@ -75,10 +90,9 @@ public final class HudView extends View {
         add(B_GAS, "GAZ", true);
         add(B_BRAKE, "FREN", true);
         if (pl.manual) add(B_CLUTCH, "DEBRİYAJ", true);
-        add(B_SIG_L, "◄ Sinyal", false);
+        add(B_STALK, "", false);
         add(B_MIRROR, "Ayna", false);
         add(B_HORN, "Korna", true);
-        add(B_SIG_R, "Sinyal ►", false);
         add(B_BELT, "Kemer", false);
         add(B_ENGINE, "Motor", false);
         add(B_HANDBRAKE, "El freni", false);
@@ -119,10 +133,12 @@ public final class HudView extends View {
         set(B_BRAKE, w - u * 33, h - u * 22, w - u * 15, h - u * 4);
         set(B_CLUTCH, w - u * 52, h - u * 22, w - u * 35, h - u * 4);
         set(B_GEARBOX, w - u * 34, h - u * 62, w - u * 15, h - u * 26);
-        float bw = u * 12, gap = u * 1.4f, total = bw * 4 + gap * 3;
+        float bw = u * 12, gap = u * 1.4f, total = bw * 2 + gap;
         float x0 = w / 2f - total / 2 + (world.player.manual ? -u * 6 : 0);
-        int[] row = {B_SIG_L, B_MIRROR, B_HORN, B_SIG_R};
-        for (int i = 0; i < 4; i++) set(row[i], x0 + i * (bw + gap), h - u * 12.5f, x0 + i * (bw + gap) + bw, h - u * 3);
+        int[] row = {B_MIRROR, B_HORN};
+        for (int i = 0; i < row.length; i++) set(row[i], x0 + i * (bw + gap), h - u * 12.5f, x0 + i * (bw + gap) + bw, h - u * 3);
+        // indicator stalk next to the steering buttons: push up = right, pull down = left
+        set(B_STALK, u * 49, h - u * 38, u * 63, h - u * 4);
         int[] col = {B_BELT, B_ENGINE, B_HANDBRAKE, B_LOW, B_HIGH, B_HAZARD};
         for (int i = 0; i < col.length; i++) {
             int c = i % 2, r = i / 2;
@@ -139,10 +155,11 @@ public final class HudView extends View {
     }
 
     // -------------------------------------------------------------- events from the game
-    public void addToast(Rule r, String detail) {
+    public void addToast(Rule r, String detail, String detailEn) {
         Toast t = new Toast();
         t.rule = r;
         t.detail = detail;
+        t.detailEn = detailEn;
         t.at = System.currentTimeMillis();
         synchronized (toasts) {
             toasts.add(0, t);
@@ -160,11 +177,27 @@ public final class HudView extends View {
     public boolean onTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
         int idx = e.getActionIndex();
+        if (world.incident != null) {
+            // during an accident scene only the pause button works
+            if (a == MotionEvent.ACTION_DOWN) {
+                Btn b = get(B_PAUSE);
+                if (b.r.contains(e.getX(), e.getY())) host.onPauseRequested();
+            }
+            return true;
+        }
         switch (a) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
                 float x = e.getX(idx), y = e.getY(idx);
                 Btn b = hit(x, y);
+                if (b != null && b.id == B_STALK) {
+                    stalkPointer = e.getPointerId(idx);
+                    stalkStartY = y;
+                    stalkDrag = 0;
+                    stalkActed = false;
+                    b.down = true;
+                    return true;
+                }
                 if (b != null) {
                     if (b.hold) { b.down = true; pointers.put(e.getPointerId(idx), b); }
                     else press(b, x, y);
@@ -174,6 +207,16 @@ public final class HudView extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
+                if (stalkPointer >= 0) {
+                    int pi = e.findPointerIndex(stalkPointer);
+                    if (pi >= 0) {
+                        stalkDrag = e.getY(pi) - stalkStartY;
+                        if (!stalkActed && Math.abs(stalkDrag) > u * 4.5f) {
+                            stalkActed = true;
+                            moveStalk(stalkDrag < 0);
+                        }
+                    }
+                }
                 for (int i = 0; i < e.getPointerCount(); i++) {
                     Btn b = pointers.get(e.getPointerId(i));
                     if (b == null) continue;
@@ -193,8 +236,10 @@ public final class HudView extends View {
                 if (a == MotionEvent.ACTION_CANCEL) {
                     for (int i = 0; i < pointers.size(); i++) pointers.valueAt(i).down = false;
                     pointers.clear();
+                    releaseStalk(false);
                 } else {
                     int id = e.getPointerId(idx);
+                    if (id == stalkPointer) { releaseStalk(true); return true; }
                     Btn b = pointers.get(id);
                     if (b != null) { b.down = false; pointers.remove(id); }
                 }
@@ -218,14 +263,35 @@ public final class HudView extends View {
         return null;
     }
 
+    /** Real stalk logic: up = right, down = left; moving it towards the centre cancels the signal. */
+    private void moveStalk(boolean up) {
+        Player pl = world.player;
+        host.click();
+        int cur = pl.signal;
+        int next;
+        if (up) next = cur == Vehicle.SIG_LEFT ? Vehicle.SIG_NONE : Vehicle.SIG_RIGHT;
+        else next = cur == Vehicle.SIG_RIGHT ? Vehicle.SIG_NONE : Vehicle.SIG_LEFT;
+        world.cmdSignalSet(next);
+    }
+
+    private void releaseStalk(boolean tap) {
+        Btn b = get(B_STALK);
+        if (b != null) b.down = false;
+        if (tap && stalkPointer >= 0 && !stalkActed) {
+            // a short tap on the lever returns it to the centre
+            int cur = world.player.signal;
+            if (cur == Vehicle.SIG_LEFT || cur == Vehicle.SIG_RIGHT) { host.click(); world.cmdSignalSet(Vehicle.SIG_NONE); }
+        }
+        stalkPointer = -1;
+        stalkDrag = 0;
+    }
+
     private void press(Btn b, float tx, float ty) {
         Player pl = world.player;
         host.click();
         switch (b.id) {
             case B_STEER_L: pl.pendingSteer = -1; break;
             case B_STEER_R: pl.pendingSteer = 1; break;
-            case B_SIG_L: world.cmdSignal(Vehicle.SIG_LEFT); break;
-            case B_SIG_R: world.cmdSignal(Vehicle.SIG_RIGHT); break;
             case B_HAZARD: world.cmdSignal(Vehicle.SIG_HAZARD); break;
             case B_MIRROR: world.cmdMirror(); break;
             case B_BELT: world.cmdBelt(); break;
@@ -274,6 +340,12 @@ public final class HudView extends View {
         pl.hornDown = horn.down;
 
         int w = getWidth(), h = getHeight();
+        Incident inc = world.incident;
+        if (inc != null) {
+            incidentOverlay(c, w, h, inc, now);
+            postInvalidateOnAnimation();
+            return;
+        }
         if (renderer.camMode == GameRenderer.CAM_COCKPIT) cockpit(c, w, h, pl);
         mirrorFrame(c, w, h);
         instruction(c, w, h);
@@ -284,6 +356,7 @@ public final class HudView extends View {
         if (checklistVisible()) checklist(c, w, h, pl);
         toasts(c, w, now);
         hints(c, w, h, now);
+        if (!checklistVisible()) subtitles(c, w, h, now, h - u * 22.5f);
         postInvalidateOnAnimation();
     }
 
@@ -340,7 +413,7 @@ public final class HudView extends View {
         p.setStrokeWidth(u * 1.1f);
         p.setColor(world.mirrorFlash > 0 ? 0xFFFFC400 : 0xFF1B1E22);
         c.drawRoundRect(rr, u * 2, u * 2, p);
-        if (world.mirrorFlash > 0) text(c, "AYNA KONTROLÜ ✓", rr.centerX(), rr.bottom + u * 3.5f, u * 2.6f, 0xFFFFC400, Paint.Align.CENTER);
+        if (world.mirrorFlash > 0) text(c, T.t("AYNA KONTROLÜ ✓", "MIRROR CHECK ✓"), rr.centerX(), rr.bottom + u * 3.5f, u * 2.6f, 0xFFFFC400, Paint.Align.CENTER);
     }
 
     private void instruction(Canvas c, int w, int h) {
@@ -408,7 +481,7 @@ public final class HudView extends View {
         c.drawCircle(cx, cy, u * 1.2f, p);
         boolean over = kmh > limit + 1;
         text(c, String.valueOf(Math.round(kmh)), cx, cy + r * 0.62f, u * 5.5f, over ? 0xFFFF5252 : 0xFFFFFFFF, Paint.Align.CENTER);
-        text(c, "km/s", cx, cy + r * 0.9f, u * 2f, 0xFFB0BEC5, Paint.Align.CENTER);
+        text(c, T.t("km/s", "km/h"), cx, cy + r * 0.9f, u * 2f, 0xFFB0BEC5, Paint.Align.CENTER);
         // gear + rpm
         text(c, pl.gearLabel(), cx + r * 0.55f, cy - r * 0.1f, u * 4f, 0xFF80DEEA, Paint.Align.CENTER);
         float rpmFrac = Math.min(1f, pl.rpm / 6500f);
@@ -426,10 +499,10 @@ public final class HudView extends View {
         tri(c, cx + r + u * 0.5f, cy + r + u * 1.5f, u * 2.2f, false, rr && blink ? 0xFF00E676 : 0x5537474F);
         float ly = cy + r + u * 3f;
         float lx = cx - u * 6;
-        lamp(c, lx, ly, "KEMER", pl.belt ? 0x5537474F : 0xFFFF5252);
+        lamp(c, lx, ly, T.t("KEMER", "BELT"), pl.belt ? 0x5537474F : 0xFFFF5252);
         lamp(c, lx + u * 6, ly, "(P)", pl.handbrake ? 0xFFFF5252 : 0x5537474F);
-        lamp(c, lx + u * 12, ly, pl.highBeam ? "UZUN" : "FAR", pl.highBeam ? 0xFF448AFF : pl.lowBeam ? 0xFF00E676 : 0x5537474F);
-        if (!pl.engineOn) lamp(c, lx + u * 18, ly, "MOTOR", 0xFFFFB300);
+        lamp(c, lx + u * 11.5f, ly, pl.highBeam ? T.t("UZUN", "HIGH") : T.t("FAR", "LIGHTS"), pl.highBeam ? 0xFF448AFF : pl.lowBeam ? 0xFF00E676 : 0x5537474F);
+        if (!pl.engineOn) lamp(c, lx + u * 19.5f, ly, T.t("MOTOR", "ENGINE"), 0xFFFFB300);
     }
 
     private void lamp(Canvas c, float x, float y, String s, int color) {
@@ -514,7 +587,7 @@ public final class HudView extends View {
         RectF r = new RectF(w - u * 45, u * 2, w - u * 28, u * 15);
         panel(c, r, 0xCC101418, u * 2);
         int sc = world.score;
-        text(c, "PUAN", r.centerX(), r.top + u * 3.2f, u * 2.2f, 0xFFB0BEC5, Paint.Align.CENTER);
+        text(c, T.t("PUAN", "SCORE"), r.centerX(), r.top + u * 3.2f, u * 2.2f, 0xFFB0BEC5, Paint.Align.CENTER);
         text(c, String.valueOf(sc), r.centerX(), r.top + u * 8.2f, u * 5f, sc >= 70 ? 0xFF69F0AE : 0xFFFF5252, Paint.Align.CENTER);
         float y = r.bottom - u * 1.6f;
         dot(c, r.left + u * 3, y, 0xFFE53935, world.reds);
@@ -535,6 +608,7 @@ public final class HudView extends View {
         for (Btn b : btns) {
             if (b.id == B_SEAT || b.id == B_MIRRORS) continue;
             if (b.id == B_CLUTCH && !pl.manual) continue;
+            if (b.id == B_STALK) { stalk(c, b, pl, blink); continue; }
             switch (b.id) {
                 case B_GAS: Icons.pedal(c, b.r, b.down, 0xFF43A047, u); continue;
                 case B_BRAKE: Icons.pedal(c, b.r, b.down, 0xFFE53935, u); continue;
@@ -549,8 +623,6 @@ public final class HudView extends View {
             int ic = 0xFFECEFF1;
             int icon = 0;
             switch (b.id) {
-                case B_SIG_L: icon = Icons.SIGNAL_L; if (pl.signal == Vehicle.SIG_LEFT) ic = blink ? 0xFF00E676 : 0xFF1B5E20; break;
-                case B_SIG_R: icon = Icons.SIGNAL_R; if (pl.signal == Vehicle.SIG_RIGHT) ic = blink ? 0xFF00E676 : 0xFF1B5E20; break;
                 case B_HAZARD: icon = Icons.HAZARD; ic = pl.signal == Vehicle.SIG_HAZARD ? (blink ? 0xFFFF1744 : 0xFF7F0000) : 0xFFFF8A80; break;
                 case B_MIRROR: icon = Icons.MIRROR; if (world.mirrorFlash > 0) { bg = 0xEEFFA000; ic = 0xFF101418; } break;
                 case B_HORN: icon = Icons.HORN; break;
@@ -589,9 +661,12 @@ public final class HudView extends View {
     private void checklist(Canvas c, int w, int h, Player pl) {
         RectF r = new RectF(w * 0.36f, u * 31, w * 0.36f + u * 52, u * 85);
         panel(c, r, 0xE6101820, u * 2);
-        text(c, "Kalkış Öncesi Kontroller", r.left + u * 3, r.top + u * 5, u * 3.2f, 0xFFFFD54F, Paint.Align.LEFT);
-        String[] items = {"Koltuğu ayarla", "Aynaları ayarla", "Emniyet kemerini tak", "Motoru çalıştır (vites P/N)",
-                "El frenini indir", pl.manual ? "Debriyaja bas, 1. vitese al" : "Vitesi D'ye al", "Sola sinyal ver", "Aynadan kontrol et (Ayna)", "Fren bırak / gaz: kalkış"};
+        text(c, T.t("Kalkış Öncesi Kontroller", "Pre-drive Checks"), r.left + u * 3, r.top + u * 5, u * 3.2f, 0xFFFFD54F, Paint.Align.LEFT);
+        String[] items = T.en
+                ? new String[]{"Adjust the seat", "Adjust the mirrors", "Fasten the seat belt", "Start the engine (gear P/N)",
+                "Release the handbrake", pl.manual ? "Clutch down, select 1st gear" : "Select D", "Stalk down: left signal", "Check the mirror (Mirror)", "Release brake / gas: move off"}
+                : new String[]{"Koltuğu ayarla", "Aynaları ayarla", "Emniyet kemerini tak", "Motoru çalıştır (vites P/N)",
+                "El frenini indir", pl.manual ? "Debriyaja bas, 1. vitese al" : "Vitesi D'ye al", "Sinyal kolunu aşağı: sol sinyal", "Aynadan kontrol et (Ayna)", "Fren bırak / gaz: kalkış"};
         boolean[] ok = {pl.seatSet, pl.mirrorsSet, pl.belt, pl.engineOn, !pl.handbrake, pl.inDrive(),
                 pl.signal == Vehicle.SIG_LEFT, pl.sinceMirror < 6f, false};
         float y = r.top + u * 10;
@@ -629,8 +704,10 @@ public final class HudView extends View {
             panel(c, r, (a << 24) | 0x101418, u * 1.6f);
             p.setColor((((int) (alpha * 255)) << 24) | (base & 0xFFFFFF));
             c.drawRoundRect(new RectF(r.left, r.top, r.left + u * 1.4f, r.bottom), u, u, p);
-            text(c, t.rule.sev.label.toUpperCase(new java.util.Locale("tr")) + " HATA · " + t.rule.title, r.left + u * 3, r.top + u * 4, u * 2.6f, (((int) (alpha * 255)) << 24) | (base & 0xFFFFFF), Paint.Align.LEFT);
-            String ex = t.detail != null && !t.detail.isEmpty() ? t.detail : t.rule.explain;
+            String head = T.en ? T.upper(t.rule.sev.label()) + " FAULT · " + t.rule.uiTitle() : T.upper(t.rule.sev.label()) + " HATA · " + t.rule.uiTitle();
+            text(c, head, r.left + u * 3, r.top + u * 4, u * 2.6f, (((int) (alpha * 255)) << 24) | (base & 0xFFFFFF), Paint.Align.LEFT);
+            String det = T.en ? t.detailEn : t.detail;
+            String ex = det != null && !det.isEmpty() ? det : t.rule.uiExplain();
             drawWrapped(c, ex, r.left + u * 3, r.top + u * 7.2f, width - u * 5, u * 2.1f, (((int) (alpha * 230)) << 24) | 0xECEFF1, 2);
             y += u * 12;
         }
@@ -639,6 +716,85 @@ public final class HudView extends View {
             panel(c, r, 0xDD1B5E20, u * 1.6f);
             text(c, "✓ " + praise, r.left + u * 3, r.centerY() + u * 1.1f, u * 2.6f, 0xFFFFFFFF, Paint.Align.LEFT);
         }
+    }
+
+    /** The indicator stalk: a lever pivoting on the left; up = right signal, down = left signal. */
+    private void stalk(Canvas c, Btn b, Player pl, boolean blink) {
+        RectF r = b.r;
+        panel(c, r, b.down ? 0xC0263238 : 0xA0101418, u * 2);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(u * 0.25f);
+        p.setColor(0x33FFFFFF);
+        c.drawRoundRect(r, u * 2, u * 2, p);
+        float px = r.left + u * 2.6f, py = r.centerY();
+        // gate marks
+        float len = r.width() - u * 4.2f;
+        int state = pl.signal;
+        float ang = state == Vehicle.SIG_RIGHT ? -32f : state == Vehicle.SIG_LEFT ? 32f : 0f;
+        if (stalkPointer >= 0 && !stalkActed) ang += Math.max(-14f, Math.min(14f, stalkDrag / u * 3f));
+        boolean on = state == Vehicle.SIG_LEFT || state == Vehicle.SIG_RIGHT;
+        int green = on && blink ? 0xFF00E676 : 0xFF1B5E20;
+        text(c, "▲ " + T.t("SAĞ", "RIGHT"), r.centerX() + u * 0.6f, r.top + u * 3.4f, u * 2.1f, state == Vehicle.SIG_RIGHT ? green : 0xFFB0BEC5, Paint.Align.CENTER);
+        text(c, "▼ " + T.t("SOL", "LEFT"), r.centerX() + u * 0.6f, r.bottom - u * 1.6f, u * 2.1f, state == Vehicle.SIG_LEFT ? green : 0xFFB0BEC5, Paint.Align.CENTER);
+        // slot
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(u * 0.8f);
+        p.setColor(0x55FFFFFF);
+        for (float a : new float[]{-32f, 0f, 32f}) {
+            double rad = Math.toRadians(a);
+            float ex = px + (float) Math.cos(rad) * (len + u * 0.8f), ey = py + (float) Math.sin(rad) * (len + u * 0.8f);
+            c.drawPoint(ex, ey, p);
+        }
+        // lever
+        double rad = Math.toRadians(ang);
+        float tx = px + (float) Math.cos(rad) * len, ty = py + (float) Math.sin(rad) * len;
+        p.setStrokeWidth(u * 2.2f);
+        p.setColor(0xFF2B3036);
+        c.drawLine(px, py, tx, ty, p);
+        p.setStrokeWidth(u * 1.2f);
+        p.setColor(0xFF4A525C);
+        c.drawLine(px, py - u * 0.3f, tx, ty - u * 0.3f, p);
+        p.setStrokeCap(Paint.Cap.BUTT);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFF15181C);
+        c.drawCircle(px, py, u * 2f, p);
+        p.setColor(0xFF2C3238);
+        c.drawCircle(tx, ty, u * 2.3f, p);
+        // arrow on the knob
+        int ic = on ? green : 0xFFECEFF1;
+        Icons.draw(c, state == Vehicle.SIG_LEFT ? Icons.SIGNAL_L : Icons.SIGNAL_R, tx, ty, u * 3f, state == Vehicle.SIG_NONE || state == Vehicle.SIG_HAZARD ? 0xFF78909C : ic);
+    }
+
+    /** Cinematic letterbox and caption during the tow truck / ambulance scene. */
+    private void incidentOverlay(Canvas c, int w, int h, Incident inc, long now) {
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xF0000000);
+        float bar = h * 0.11f;
+        c.drawRect(0, 0, w, bar, p);
+        c.drawRect(0, h - bar, w, h, p);
+        String cap;
+        float t = inc.t;
+        if (inc.type == Incident.TOW) {
+            if (t < 2f) cap = T.t("Çok fazla kaza! Dörtlüler yanıyor, araçtan iniliyor…", "Too many crashes! Hazard lights on, getting out of the car…");
+            else if (t < 9f) cap = T.t("Çekici geliyor…", "The tow truck is coming…");
+            else if (t < 13f) cap = T.t("Araç çekiciye yükleniyor…", "Loading the car onto the tow truck…");
+            else cap = T.t("Araç çekiliyor. Sürüş sona erdi.", "The car is being towed away. The drive is over.");
+        } else {
+            if (t < 2.5f) cap = T.t("Yayaya çarpıldı! 112 aranıyor…", "A pedestrian was hit! Calling 112…");
+            else if (t < 9f) cap = T.t("Ambulans siren çalarak geliyor…", "The ambulance is coming with its siren on…");
+            else if (t < 16f) cap = T.t("Sağlık ekibi yaralıyı sedyeyle ambulansa taşıyor…", "Paramedics carry the injured person to the ambulance…");
+            else cap = T.t("Ambulans hastaneye gidiyor. Sürüş sona erdi.", "The ambulance heads to hospital. The drive is over.");
+        }
+        float a = (now / 500) % 2 == 0 ? 1f : 0.85f;
+        p.setColor(inc.type == Incident.TOW ? 0xFFFFB300 : 0xFFFF5252);
+        c.drawCircle(u * 6, h - bar / 2, u * 1.6f * a, p);
+        text(c, cap, u * 10, h - bar / 2 + u * 1.3f, u * 3.4f, 0xFFFFFFFF, Paint.Align.LEFT);
+        text(c, T.t("Kaza sonrası", "After the accident"), w / 2f, bar / 2 + u * 1.2f, u * 3f, 0xFFB0BEC5, Paint.Align.CENTER);
+        subtitles(c, w, h, now, h - bar - u * 3);
+        Btn pb = get(B_PAUSE);
+        panel(c, pb.r, 0xA0101418, u * 1.6f);
+        Icons.draw(c, Icons.PAUSE, pb.r.centerX(), pb.r.centerY(), Math.min(pb.r.width(), pb.r.height()) * 0.6f, 0xFFECEFF1);
     }
 
     private void drawWrapped(Canvas c, String s, float x, float y, float maxW, float size, int color, int maxLines) {
@@ -656,6 +812,34 @@ public final class HudView extends View {
             } else line = new StringBuilder(test);
         }
         if (line.length() > 0) text(c, line.toString(), x, y, size, color, Paint.Align.LEFT);
+    }
+
+    private void subtitles(Canvas c, int w, int h, long now, float bottom) {
+        String s = subtitle;
+        long age = now - subtitleAt;
+        long life = 2500 + s.length() * 55L;
+        if (s.isEmpty() || age > life) return;
+        float size = u * 2.7f;
+        tp.setTextSize(size);
+        float maxW = w * 0.62f;
+        // up to two lines
+        String[] words = s.split(" ");
+        StringBuilder l1 = new StringBuilder(), l2 = new StringBuilder();
+        for (String wd : words) {
+            StringBuilder cur = l2.length() > 0 || tp.measureText(l1 + " " + wd) > maxW ? l2 : l1;
+            if (cur == l2 && tp.measureText(l2 + " " + wd) > maxW) { l2.append("…"); break; }
+            if (cur.length() > 0) cur.append(' ');
+            cur.append(wd);
+        }
+        float tw = Math.max(tp.measureText(l1.toString()), tp.measureText(l2.toString())) + u * 4;
+        int lines = l2.length() > 0 ? 2 : 1;
+        float bh = size * 1.3f * lines + u * 1.6f;
+        RectF r = new RectF(w / 2f - tw / 2, bottom - bh, w / 2f + tw / 2, bottom);
+        int alpha = age > life - 400 ? (int) (255 * (life - age) / 400f) : 255;
+        panel(c, r, (Math.max(0, alpha * 0xCC / 255) << 24), u * 1.2f);
+        int col = (Math.max(0, alpha) << 24) | 0xFFFFFF;
+        text(c, l1.toString(), w / 2f, r.top + u * 0.8f + size, size, col, Paint.Align.CENTER);
+        if (lines == 2) text(c, l2.toString(), w / 2f, r.top + u * 0.8f + size * 2.3f, size, col, Paint.Align.CENTER);
     }
 
     private void hints(Canvas c, int w, int h, long now) {

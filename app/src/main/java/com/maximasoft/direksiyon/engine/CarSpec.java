@@ -3,7 +3,7 @@ package com.maximasoft.direksiyon.engine;
 /** Vehicle types. The first five can be chosen by the learner. */
 public final class CarSpec {
     public static final int HATCH = 0, SEDAN = 1, SUV = 2, VAN = 3, EV = 4,
-            TAXI = 5, MINIBUS = 6, BUS = 7, TRUCK = 8, AMBULANCE = 9;
+            TAXI = 5, MINIBUS = 6, BUS = 7, TRUCK = 8, AMBULANCE = 9, TOW = 10;
 
     public final int id;
     public final String name, desc;
@@ -36,7 +36,19 @@ public final class CarSpec {
             new CarSpec(BUS, "Otobüs", "", 12.0f, 2.55f, 3.1f, 1.2f, 90, false, new float[]{0.2f, 0.55f, 0.35f}),
             new CarSpec(TRUCK, "Kamyonet", "", 6.5f, 2.1f, 2.6f, 1.5f, 110, false, null),
             new CarSpec(AMBULANCE, "Ambulans", "", 5.6f, 2.0f, 2.5f, 2.6f, 150, false, new float[]{0.97f, 0.97f, 0.97f}),
+            new CarSpec(TOW, "Çekici", "", 7.2f, 2.3f, 2.7f, 1.6f, 110, false, new float[]{0.98f, 0.72f, 0.06f}),
     };
+
+    static final String[][] EN = {
+            {"Compact Hatchback", "The most common driving-school car. Small, nimble and easy to park."},
+            {"Saloon", "Türkiye's best-selling body style. Long boot, balanced handling."},
+            {"SUV", "High seating and a wide view. It is heavy, so braking distances are a little longer."},
+            {"Light Van (class B)", "The box-shaped favourite of families and tradespeople. Long and tall, take care in turns."},
+            {"Electric Car", "Silent with strong acceleration. Automatic, the engine never stalls."}};
+    static final String[] COLOR_EN = {"Red", "White", "Navy", "Black", "Silver", "Green", "Orange", "Purple"};
+
+    public String name() { return T.en && id < EN.length ? EN[id][0] : name; }
+    public String desc() { return T.en && id < EN.length ? EN[id][1] : desc; }
 
     public static final int PLAYABLE = 5;
 

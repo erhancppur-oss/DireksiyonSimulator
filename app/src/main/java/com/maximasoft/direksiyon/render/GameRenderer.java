@@ -5,6 +5,7 @@ import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 
 import com.maximasoft.direksiyon.engine.CarSpec;
+import com.maximasoft.direksiyon.engine.Incident;
 import com.maximasoft.direksiyon.engine.Pedestrian;
 import com.maximasoft.direksiyon.engine.Player;
 import com.maximasoft.direksiyon.engine.RoadNetwork;
@@ -23,7 +24,7 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
     public static final int CAM_CHASE = 0, CAM_COCKPIT = 1, CAM_TOP = 2;
 
     private final World world;
-    public volatile int camMode = CAM_CHASE;
+    public volatile int camMode = CAM_COCKPIT;
     public volatile boolean paused;
     public volatile boolean mirrorOn = true;
 
@@ -81,6 +82,7 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         skyDay = Mesh.of(sd, tex.white);
         interior = Mesh.of(Interior.build(CarSpec.ALL[world.player.model]), tex.signs);
         wheelMesh = Mesh.of(Interior.wheel(), tex.signs);
+        stalkMesh = Mesh.of(Interior.stalk(), tex.signs);
         skyNight = Mesh.of(sky(new float[]{0.01f, 0.02f, 0.07f}, new float[]{0.09f, 0.11f, 0.2f}), tex.white);
         lampMesh = Mesh.dynamic(tex.signs);
         dynMesh = Mesh.dynamic(tex.signs);
@@ -96,7 +98,10 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         else cityMeshes.add(null);
     }
 
-    private Mesh interior, wheelMesh;
+    private Mesh interior, wheelMesh, stalkMesh;
+    private float stalkDeg;
+    private boolean incCam;
+    private float incHx, incHy;
     private float wheelDeg, prevHeading;
     private boolean headingInit;
 
@@ -170,14 +175,16 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
 
         Player p = world.player;
-        updateCamera(p, dt);
-        Matrix.perspectiveM(proj, 0, camMode == CAM_COCKPIT ? 60 : 58, width / (float) height, camMode == CAM_COCKPIT ? 0.08f : 0.6f, 1700f);
+        Incident inc = world.incident;
+        boolean cockpit = camMode == CAM_COCKPIT && inc == null;
+        if (inc != null) incidentCamera(inc, p, dt); else { incCam = false; updateCamera(p, dt); }
+        Matrix.perspectiveM(proj, 0, cockpit ? 60 : 58, width / (float) height, cockpit ? 0.08f : 0.6f, 1700f);
         Matrix.setLookAtM(view, 0, camPos[0], camPos[1], camPos[2], camLook[0], camLook[1], camLook[2], 0, 1, 0);
         buildDynamic(night);
-        drawScene(night, fog, camMode != CAM_COCKPIT, false);
+        drawScene(night, fog, !cockpit, false);
 
         // rear-view mirror
-        if (mirrorOn && camMode != CAM_TOP) {
+        if (mirrorOn && camMode != CAM_TOP && inc == null) {
             int[] r = mirrorRect(width, height);
             int vy = height - r[1] - r[3];
             GLES20.glViewport(r[0], vy, r[2], r[3]);
@@ -242,6 +249,30 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         saveCam();
     }
 
+    /** Slow orbit around the accident scene. */
+    private void incidentCamera(Incident inc, Player p, float dt) {
+        if (!incCam) {
+            incCam = true;
+            incHx = p.hx;
+            incHy = p.hy;
+            camInit = false;
+        }
+        double a = 2.25 + inc.t * 0.035;     // start behind-right of the car, drift slowly
+        float bx = -incHx, by = -incHy;
+        float ox = (float) (bx * Math.cos(a) - by * Math.sin(a)), oy = (float) (bx * Math.sin(a) + by * Math.cos(a));
+        float dist = 14f, hgt = 6.5f;
+        float tx = inc.focusX + ox * dist, ty = hgt, tz = -(inc.focusY + oy * dist);
+        if (!camInit) { camPos[0] = tx; camPos[1] = ty; camPos[2] = tz; camLook[0] = inc.focusX; camLook[1] = 1f; camLook[2] = -inc.focusY; camInit = true; }
+        float k = 1 - (float) Math.exp(-dt * 2.2f);
+        camPos[0] += (tx - camPos[0]) * k;
+        camPos[1] += (ty - camPos[1]) * k;
+        camPos[2] += (tz - camPos[2]) * k;
+        camLook[0] += (inc.focusX - camLook[0]) * k;
+        camLook[1] = 1f;
+        camLook[2] += (-inc.focusY - camLook[2]) * k;
+        saveCam();
+    }
+
     private void saveCam() {
         System.arraycopy(camPos, 0, savedPos, 0, 3);
         System.arraycopy(camLook, 0, savedLook, 0, 3);
@@ -299,6 +330,8 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform1f(gl.uSpec, night ? 0.15f : 0.55f);
         for (Vehicle v : world.traffic.cars) drawCar(v);
         if (drawPlayer) drawCar(p);
+        Incident inc = world.incident;
+        if (inc != null && inc.truckVisible) drawCar(inc.truck);
         if (!drawPlayer && !mirror) drawInterior(p);
         GLES20.glUniform1f(gl.uSpec, 0f);
         GLES20.glUniform3f(gl.uTint, 1, 1, 1);
@@ -321,7 +354,8 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         GLES20.glDepthMask(false);
         for (Vehicle v : world.traffic.cars) drawShadow(v);
-        drawShadow(p);
+        if (p.lift < 0.1f) drawShadow(p);
+        if (inc != null && inc.truckVisible) drawShadow(inc.truck);
         if (night) {
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE);
             Matrix.setIdentityM(model, 0);
@@ -351,8 +385,9 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
     private void drawCar(Vehicle v) {
         if (!visible(v.x, v.y, 420)) return;
         Matrix.setIdentityM(model, 0);
-        Matrix.translateM(model, 0, v.x, 0, -v.y);
+        Matrix.translateM(model, 0, v.x, v.lift, -v.y);
         Matrix.rotateM(model, 0, (float) Math.toDegrees(Math.atan2(v.hx, -v.hy)), 0, 1, 0);
+        if (v.pitch != 0) Matrix.rotateM(model, 0, v.pitch, 1, 0, 0);
         GLES20.glUniform3f(gl.uTint, v.color[0], v.color[1], v.color[2]);
         draw(carMeshes[v.model], model, 0f);
     }
@@ -382,6 +417,15 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         Matrix.rotateM(wm, 0, Interior.WHEEL_TILT, 1, 0, 0);
         Matrix.rotateM(wm, 0, -wheelDeg, 0, 0, 1);
         draw(wheelMesh, wm, 0f);
+        // indicator stalk on the left of the column: up = right signal, down = left signal
+        float stalkTarget = p.signal == Vehicle.SIG_RIGHT ? 14f : p.signal == Vehicle.SIG_LEFT ? -14f : 0f;
+        stalkDeg += (stalkTarget - stalkDeg) * Math.min(1, lastDt * 14);
+        float[] sm = new float[16];
+        System.arraycopy(model, 0, sm, 0, 16);
+        Matrix.translateM(sm, 0, Interior.WHEEL_X + 0.05f, Interior.WHEEL_Y - 0.035f, Interior.WHEEL_Z + 0.1f);
+        Matrix.rotateM(sm, 0, Interior.WHEEL_TILT, 1, 0, 0);
+        Matrix.rotateM(sm, 0, stalkDeg, 0, 0, 1);
+        draw(stalkMesh, sm, 0f);
         GLES20.glUniform1f(gl.uSpec, 0f);
     }
 
@@ -435,7 +479,10 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         }
         // vehicle lights
         for (Vehicle v : tr.cars) vehicleLights(v, night, blinkOn);
-        vehicleLights(world.player, night, blinkOn);
+        Incident inc = world.incident;
+        if (inc == null || world.player.lift < 0.1f) vehicleLights(world.player, night, blinkOn);
+        if (inc != null && inc.truckVisible) vehicleLights(inc.truck, night, blinkOn);
+        if (inc != null) incidentFigures(inc);
 
         // pedestrians
         for (Pedestrian ped : tr.peds) {
@@ -467,6 +514,37 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         }
         lampMesh.upload(lb);
         dynMesh.upload(db);
+    }
+
+    private static final float[] HIVIS = {0.78f, 0.92f, 0.18f}, NAVY = {0.1f, 0.13f, 0.28f};
+
+    /** The learner, the paramedics, the stretcher and the injured pedestrian. */
+    private void incidentFigures(Incident inc) {
+        if (inc.driverVisible) {
+            float hx = (float) Math.cos(inc.driverHeading), hy = (float) Math.sin(inc.driverHeading);
+            db.setTransform(inc.driverX, 0, -inc.driverY, (float) Math.atan2(hx, -hy), 1);
+            Models.pedestrian(db, new float[]{0.2f, 0.45f, 0.8f}, new float[]{0.2f, 0.22f, 0.3f}, 0, inc.driverPhase, inc.driverMoving, false);
+        }
+        if (inc.medicsVisible) {
+            for (int i = 0; i < 2; i++) {
+                float hx = (float) Math.cos(inc.medicHeading[i]), hy = (float) Math.sin(inc.medicHeading[i]);
+                db.setTransform(inc.medicX[i], 0, -inc.medicY[i], (float) Math.atan2(hx, -hy), 1);
+                Models.pedestrian(db, HIVIS, NAVY, i + 1, inc.medicPhase + i * 3f, inc.medicsMoving, false);
+            }
+        }
+        float sh = (float) Math.atan2(Math.cos(inc.stretcherHeading), -Math.sin(inc.stretcherHeading));
+        if (inc.stretcherVisible) {
+            db.setTransform(inc.stretcherX, 0, -inc.stretcherY, sh, 1);
+            Models.stretcher(db);
+        }
+        if (inc.victimVisible && inc.victim != null) {
+            Pedestrian v = inc.victim;
+            boolean onS = inc.onStretcher() && inc.stretcherVisible;
+            float vh = onS ? sh : (float) Math.atan2(Math.cos(inc.victimHeading), -Math.sin(inc.victimHeading));
+            db.setTransform(inc.victimX, onS ? 0.64f : 0.02f, -inc.victimY, vh, v.child ? 0.7f : 1f);
+            Models.lyingPerson(db, v.shirt, v.pants, v.skin);
+        }
+        db.resetTransform();
     }
 
     /** Vertical quad at GL (x,y,z) facing world direction (fx, fn). */
@@ -529,6 +607,21 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
                 facingQuad(lb, sx, ly0 + 0.2f, -sy, lx * side, ly * side, 0.12f);
             }
         }
+        if (v.model == CarSpec.TOW) {
+            boolean ph = ((int) (time * 5)) % 2 == 0;
+            float zc = L - 1.05f - 0.2f;
+            for (int side = -1; side <= 1; side += 2) {
+                boolean on = (side < 0) == ph;
+                float bx = v.x + hx * zc + lx * 0.45f * side, by = v.y + hy * zc + ly * 0.45f * side;
+                lb.color(on ? 1f : 0.35f, on ? 0.55f : 0.18f, 0.02f);
+                lb.box(bx, s.height - 0.24f, -by, 0.5f, 0.16f, 0.26f, false);
+                if (on) {
+                    lb.color(1f, 0.55f, 0.02f, 0.4f);
+                    facingQuad(lb, bx, s.height - 0.1f, -by, hx, hy, 0.75f);
+                    facingQuad(lb, bx, s.height - 0.1f, -by, -hx, -hy, 0.75f);
+                }
+            }
+        }
         if (v.emergency) {
             boolean ph = ((int) (time * 6)) % 2 == 0;
             float rx = v.x + hx * (L - 1.5f), ry = v.y + hy * (L - 1.5f);
@@ -538,8 +631,8 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
                 lb.color(red ? 1f : 0.1f, red ? 0.1f : 0.3f, red ? 0.1f : 1f);
                 lb.box(bx, s.height + 0.02f, -by, 0.45f, 0.14f, 0.28f, false);
                 lb.color(red ? 1f : 0.1f, red ? 0.1f : 0.3f, red ? 0.1f : 1f, 0.35f);
-                facingQuad(lb, bx, s.height + 0.15f, -by, hx, hy, 2.2f);
-                facingQuad(lb, bx, s.height + 0.15f, -by, -hx, -hy, 2.2f);
+                facingQuad(lb, bx, s.height + 0.15f, -by, hx, hy, 1.1f);
+                facingQuad(lb, bx, s.height + 0.15f, -by, -hx, -hy, 1.1f);
             }
         }
     }

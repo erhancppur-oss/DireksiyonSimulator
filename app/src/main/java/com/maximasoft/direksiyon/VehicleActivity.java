@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.maximasoft.direksiyon.engine.CarSpec;
+import com.maximasoft.direksiyon.engine.T;
 import com.maximasoft.direksiyon.render.ShowroomRenderer;
 
 /** Vehicle, colour and gearbox selection with a 3D turntable. Extra cars/colours unlock with a rewarded ad. */
@@ -26,7 +27,7 @@ public class VehicleActivity extends Screen {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        root.addView(Ui.header(this, "Araç Seçimi"));
+        root.addView(Ui.header(this, T.t("Araç Seçimi", "Vehicles")));
         LinearLayout content = Ui.hbox(this);
         content.setGravity(Gravity.TOP);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -48,20 +49,20 @@ public class VehicleActivity extends Screen {
         ScrollView sv = new ScrollView(this);
         LinearLayout right = Ui.vbox(this);
         right.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 14), Ui.dp(this, 10));
-        right.addView(Ui.text(this, "Araç", 15, Ui.TEXT, true));
+        right.addView(Ui.text(this, T.t("Araç", "Car"), 15, Ui.TEXT, true));
         carList = Ui.vbox(this);
         right.addView(carList);
-        right.addView(Ui.text(this, "Renk", 15, Ui.TEXT, true));
+        right.addView(Ui.text(this, T.t("Renk", "Colour"), 15, Ui.TEXT, true));
         colorRow = Ui.hbox(this);
         right.addView(colorRow);
-        right.addView(Ui.text(this, "Şanzıman", 15, Ui.TEXT, true));
+        right.addView(Ui.text(this, T.t("Şanzıman", "Gearbox"), 15, Ui.TEXT, true));
         gearBtn = Ui.button(this, "", Ui.CARD2, v -> {
             if (Prefs.car() == CarSpec.EV) return;
             Prefs.setManual(!Prefs.manual());
             refresh();
         });
         right.addView(gearBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 46)));
-        TextView note = Ui.text(this, "B sınıfı direksiyon sınavı Türkiye'de manuel veya otomatik vitesli araçla yapılabilir; otomatik araçla alınan belge otomatik vitesle sınırlıdır.", 11, Ui.SUB, false);
+        TextView note = Ui.text(this, T.t("B sınıfı direksiyon sınavı Türkiye'de manuel veya otomatik vitesli araçla yapılabilir; otomatik araçla alınan belge otomatik vitesle sınırlıdır.", "In Türkiye the class B test may be taken in a manual or automatic car; a licence earned in an automatic is limited to automatics."), 11, Ui.SUB, false);
         note.setPadding(0, Ui.dp(this, 4), 0, 0);
         right.addView(note);
         sv.addView(right);
@@ -76,7 +77,7 @@ public class VehicleActivity extends Screen {
             CarSpec s = CarSpec.ALL[i];
             boolean unlocked = Prefs.carUnlocked(i);
             boolean sel = Prefs.car() == i;
-            String label = (sel ? "● " : "") + s.name + (unlocked ? "" : "   🔒 Reklam izle ve aç");
+            String label = (sel ? "● " : "") + s.name() + (unlocked ? "" : T.t("   🔒 Reklam izle ve aç", "   🔒 Watch an ad to unlock"));
             int id = i;
             Button bt = Ui.button(this, label, sel ? Ui.BLUE : Ui.CARD, v -> pickCar(id));
             bt.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -105,9 +106,9 @@ public class VehicleActivity extends Screen {
         }
         int car = Prefs.car();
         boolean ev = car == CarSpec.EV;
-        gearBtn.setText(ev ? "Otomatik (elektrikli)" : Prefs.manual() ? "Manuel vites (debriyajlı)  ⇄" : "Otomatik vites  ⇄");
+        gearBtn.setText(ev ? T.t("Otomatik (elektrikli)", "Automatic (electric)") : Prefs.manual() ? T.t("Manuel vites (debriyajlı)  ⇄", "Manual (with clutch)  ⇄") : T.t("Otomatik vites  ⇄", "Automatic  ⇄"));
         CarSpec s = CarSpec.ALL[car];
-        desc.setText(s.name + " – " + s.desc + String.format(java.util.Locale.US, "  Boy %.2f m, en %.2f m.", s.len, s.width));
+        desc.setText(s.name() + " – " + s.desc() + String.format(java.util.Locale.US, T.t("  Boy %.2f m, en %.2f m.", "  Length %.2f m, width %.2f m."), s.len, s.width));
         sr.model = car;
         sr.color = CarSpec.PLAYER_COLORS[Prefs.color()];
     }
@@ -116,7 +117,7 @@ public class VehicleActivity extends Screen {
         if (!Prefs.carUnlocked(i)) {
             sr.model = i;
             if (!AdManager.rewardedReady()) {
-                Toast.makeText(this, "Reklam şu an hazır değil, biraz sonra tekrar deneyin.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, T.t(T.t("Reklam şu an hazır değil, biraz sonra tekrar deneyin.", "The ad is not ready yet, please try again shortly."), "The ad is not ready yet, please try again shortly."), Toast.LENGTH_SHORT).show();
                 return;
             }
             AdManager.showRewarded(this, () -> { Prefs.unlockCar(i); Prefs.setCar(i); refresh(); }, this::refresh);

@@ -105,6 +105,16 @@ public final class Path {
         return best;
     }
 
+    public static String turnName(int t, boolean en) {
+        if (!en) return turnName(t);
+        switch (t) {
+            case LEFT: return "left";
+            case RIGHT: return "right";
+            case UTURN: return "back";
+            default: return "straight";
+        }
+    }
+
     public static String turnName(int t) {
         switch (t) {
             case LEFT: return "sola";

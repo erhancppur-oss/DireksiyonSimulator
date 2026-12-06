@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.maximasoft.direksiyon.engine.CarSpec;
+import com.maximasoft.direksiyon.engine.T;
 
 /** Settings and progress. */
 public final class Prefs {
@@ -11,7 +12,32 @@ public final class Prefs {
 
     public static void init(Context c) {
         if (sp == null) sp = c.getApplicationContext().getSharedPreferences("direksiyon", Context.MODE_PRIVATE);
+        if (!sp.getBoolean("cam_v2", false)) sp.edit().putInt("cam", 1).putBoolean("cam_v2", true).apply();   // 1.1: cockpit is the default view
+        applyLanguage();
     }
+
+    // ---- language ----
+    /** 0 = phone language, 1 = Türkçe, 2 = English. */
+    public static int uiLang() { return i("ui_lang", 0); }
+    public static void setUiLang(int v) { pi("ui_lang", v); applyLanguage(); }
+    /** 0 = same as the menus, 1 = Türkçe, 2 = English. */
+    public static int voiceLang() { return i("voice_lang", 0); }
+    public static void setVoiceLang(int v) { pi("voice_lang", v); applyLanguage(); }
+
+    /** Menus/subtitles follow the phone language (Turkish, otherwise English) unless chosen. */
+    public static void applyLanguage() {
+        int ui = sp == null ? 0 : uiLang();
+        boolean en = ui == 2 || (ui == 0 && !"tr".equals(java.util.Locale.getDefault().getLanguage()));
+        T.en = en;
+        int v = sp == null ? 0 : voiceLang();
+        T.voiceEn = v == 2 || (v == 0 && en);
+    }
+
+    // ---- learner ----
+    public static String name() { return sp.getString("name", "").trim(); }
+    public static void setName(String v) { sp.edit().putString("name", v == null ? "" : v.trim()).putBoolean("name_asked", true).apply(); }
+    public static boolean nameAsked() { return b("name_asked", false); }
+    public static void setNameAsked() { pb("name_asked", true); }
 
     private static boolean b(String k, boolean d) { return sp.getBoolean(k, d); }
     private static void pb(String k, boolean v) { sp.edit().putBoolean(k, v).apply(); }
@@ -45,7 +71,7 @@ public final class Prefs {
     /** 0 = ince, 1 = normal, 2 = kalın */
     public static int tone() { return i("tone", 1); }
     public static void setTone(int v) { pi("tone", v); }
-    public static float toneFactor() { int t = tone(); return t == 0 ? 1.2f : t == 2 ? 0.82f : 1f; }
+    public static float toneFactor() { int t = tone(); return t == 0 ? 1.08f : t == 2 ? 0.92f : 1f; }
     public static boolean detailed() { return b("detailed", true); }
     public static void setDetailed(boolean v) { pb("detailed", v); }
     public static boolean praise() { return b("praise", true); }
@@ -56,7 +82,8 @@ public final class Prefs {
     public static void setSfx(boolean v) { pb("sfx", v); }
     public static boolean vibration() { return b("vibe", true); }
     public static void setVibration(boolean v) { pb("vibe", v); }
-    public static int camera() { return i("cam", 0); }
+    /** Default view: from the driver's seat (cockpit). */
+    public static int camera() { return i("cam", 1); }
     public static void setCamera(int v) { pi("cam", v); }
     public static boolean mirror() { return b("mirror", true); }
     public static void setMirror(boolean v) { pb("mirror", v); }

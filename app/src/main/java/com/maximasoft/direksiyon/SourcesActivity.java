@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import com.maximasoft.direksiyon.engine.T;
 
 /** Legal basis and data sources used by the simulator. */
 public class SourcesActivity extends Screen {
@@ -23,12 +24,14 @@ public class SourcesActivity extends Screen {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        root.addView(Ui.header(this, "Kaynaklar ve Mevzuat"));
+        root.addView(Ui.header(this, T.t("Kaynaklar ve Mevzuat", "Sources & Turkish Regulations")));
         ScrollView sv = new ScrollView(this);
         LinearLayout list = Ui.vbox(this);
         list.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 14));
-        TextView warn = Ui.text(this, "Bu uygulama eğitim amaçlıdır; resmî sınavın yerine geçmez. Kurallar, hız sınırları ve sınav formu zaman içinde değişebilir. "
-                + "Güncel ve bağlayıcı metinler için Resmî Gazete ve mevzuat.gov.tr esas alınmalıdır.", 14, 0xFFFFE082, false);
+        TextView warn = Ui.text(this, T.t("Bu uygulama eğitim amaçlıdır; resmî sınavın yerine geçmez. Kurallar, hız sınırları ve sınav formu zaman içinde değişebilir. "
+                + "Güncel ve bağlayıcı metinler için Resmî Gazete ve mevzuat.gov.tr esas alınmalıdır.",
+                "This app is for training only and does not replace the official test. It teaches the Turkish traffic rules; rules, speed limits and the exam form may change. "
+                + "The Official Gazette and mevzuat.gov.tr are the binding sources (in Turkish)."), 14, 0xFFFFE082, false);
         warn.setPadding(0, 0, 0, Ui.dp(this, 8));
         list.addView(warn);
         for (String[] s : SOURCES) {

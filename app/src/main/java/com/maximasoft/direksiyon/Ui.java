@@ -101,7 +101,7 @@ public final class Ui {
     public static LinearLayout header(android.app.Activity a, String title) {
         LinearLayout h = hbox(a);
         h.setPadding(dp(a, 12), dp(a, 8), dp(a, 12), dp(a, 8));
-        Button back = button(a, "← Geri", CARD2, v -> a.finish());
+        Button back = button(a, com.maximasoft.direksiyon.engine.T.t("← Geri", "← Back"), CARD2, v -> a.finish());
         h.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(a, 44)));
         TextView t = text(a, title, 20, TEXT, true);
         t.setPadding(dp(a, 16), 0, 0, 0);

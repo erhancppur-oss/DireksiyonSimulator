@@ -18,6 +18,8 @@ public class Vehicle {
     // world pose (computed by place())
     public float x, y, hx = 1, hy, heading;
     public float wheelSpin;
+    /** Render-only: height above the road and nose-up pitch in degrees (tow truck scene). */
+    public float lift, pitch;
 
     // AI state
     public float desired;           // personal speed factor

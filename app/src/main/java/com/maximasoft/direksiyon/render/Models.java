@@ -25,6 +25,7 @@ public final class Models {
         switch (model) {
             case CarSpec.BUS: bus(m, L, hw, H); return m;
             case CarSpec.TRUCK: truck(m, L, hw, H); return m;
+            case CarSpec.TOW: tow(m, L, hw, H); return m;
             default: break;
         }
         boolean box = model == CarSpec.VAN || model == CarSpec.MINIBUS || model == CarSpec.AMBULANCE;
@@ -178,6 +179,76 @@ public final class Models {
         m.box(hw - 0.3f, 0.7f, L / 2 + 0.01f, 0.35f, 0.14f, 0.02f, false);
         m.box(-(hw - 0.3f), 0.7f, L / 2 + 0.01f, 0.35f, 0.14f, 0.02f, false);
         wheels(m, hw - 0.18f, 0.42f, L / 2 - 1.0f, -L / 2 + 1.4f);
+    }
+
+    /** Flatbed tow truck: yellow cab in front, tilting bed behind, orange beacon bar. */
+    private static void tow(MeshBuilder m, float L, float hw, float H) {
+        float cab = 2.1f;
+        float zc = L / 2 - cab / 2;
+        m.tint();
+        m.box(0, 0.5f, zc, hw * 2, 1.05f, cab, false);
+        m.color(GLASS);
+        m.box(0, 1.55f, zc + 0.12f, hw * 2 - 0.12f, 0.7f, cab - 0.45f, false);
+        m.tint();
+        m.box(0, 2.25f, zc, hw * 2, 0.12f, cab, false);
+        // beacon bar
+        m.color(0.15f, 0.15f, 0.16f);
+        m.box(0, 2.37f, zc - 0.2f, hw * 1.4f, 0.08f, 0.3f, false);
+        m.color(1f, 0.55f, 0.05f);
+        m.box(0, 2.45f, zc - 0.2f, hw * 1.3f, 0.14f, 0.24f, false);
+        // chassis and bed
+        float bedLen = L - cab - 0.15f, bz = -L / 2 + bedLen / 2;
+        m.color(0.18f, 0.18f, 0.2f);
+        m.box(0, 0.45f, bz, hw * 1.5f, 0.45f, bedLen, false);
+        m.color(0.32f, 0.33f, 0.36f);
+        m.box(0, 0.9f, bz, hw * 2 + 0.06f, 0.15f, bedLen, false);
+        // yellow-black warning stripes at the back
+        for (int i = 0; i < 6; i++) {
+            m.color(i % 2 == 0 ? 0.98f : 0.08f, i % 2 == 0 ? 0.75f : 0.08f, i % 2 == 0 ? 0.05f : 0.08f);
+            float x = -hw + (i + 0.5f) * (hw * 2 / 6);
+            m.box(x, 0.62f, -L / 2 - 0.02f, hw * 2 / 6, 0.22f, 0.03f, false);
+        }
+        // winch post behind the cab
+        m.color(0.2f, 0.2f, 0.22f);
+        m.box(0, 1.05f, L / 2 - cab - 0.1f, 0.5f, 1.0f, 0.2f, false);
+        m.color(0.92f, 0.94f, 0.96f);
+        m.box(hw - 0.3f, 0.8f, L / 2 + 0.01f, 0.35f, 0.14f, 0.02f, false);
+        m.box(-(hw - 0.3f), 0.8f, L / 2 + 0.01f, 0.35f, 0.14f, 0.02f, false);
+        m.color(0.6f, 0.05f, 0.05f);
+        m.box(hw - 0.25f, 0.55f, -L / 2 - 0.04f, 0.3f, 0.14f, 0.02f, false);
+        m.box(-(hw - 0.25f), 0.55f, -L / 2 - 0.04f, 0.3f, 0.14f, 0.02f, false);
+        plate(m, 0.35f, L / 2 + 0.02f);
+        wheels(m, hw - 0.18f, 0.46f, L / 2 - 1.05f, -L / 2 + 1.5f);
+    }
+
+    /** A person lying on the back along local +Z (head at +Z), on the ground (y = 0). */
+    public static void lyingPerson(MeshBuilder m, float[] shirt, float[] pants, int skin) {
+        float[][] skins = {{0.93f, 0.76f, 0.62f}, {0.78f, 0.58f, 0.42f}, {0.55f, 0.38f, 0.26f}};
+        m.color(pants);
+        m.box(0.11f, 0, -0.5f, 0.16f, 0.16f, 0.86f, false);
+        m.box(-0.11f, 0, -0.5f, 0.16f, 0.16f, 0.86f, false);
+        m.color(shirt);
+        m.box(0, 0, 0.24f, 0.46f, 0.24f, 0.62f, false);
+        m.box(0.32f, 0, 0.2f, 0.11f, 0.13f, 0.56f, false);
+        m.box(-0.32f, 0, 0.2f, 0.11f, 0.13f, 0.56f, false);
+        m.color(skins[skin % 3]);
+        m.box(0, 0.01f, 0.7f, 0.22f, 0.22f, 0.24f, false);
+        m.color(0.12f, 0.09f, 0.07f);
+        m.box(0, 0.01f, 0.84f, 0.24f, 0.22f, 0.06f, false);
+    }
+
+    /** Ambulance stretcher along local Z, frame top at 0.62 m. */
+    public static void stretcher(MeshBuilder m) {
+        m.color(0.75f, 0.77f, 0.8f);
+        for (int i = -1; i <= 1; i += 2)
+            for (int j = -1; j <= 1; j += 2) m.box(i * 0.26f, 0.05f, j * 0.8f, 0.04f, 0.5f, 0.04f, false);
+        m.color(0.95f, 0.55f, 0.08f);
+        m.box(0, 0.55f, 0, 0.6f, 0.07f, 1.95f, false);
+        m.color(0.96f, 0.96f, 0.98f);
+        m.box(0, 0.6f, 0, 0.52f, 0.04f, 1.85f, false);
+        m.color(0.2f, 0.2f, 0.22f);
+        for (int i = -1; i <= 1; i += 2)
+            for (int j = -1; j <= 1; j += 2) m.box(i * 0.26f, 0f, j * 0.8f, 0.06f, 0.08f, 0.08f, false);
     }
 
     /** Pedestrian parts appended to a dynamic batch. Facing +Z (local). */

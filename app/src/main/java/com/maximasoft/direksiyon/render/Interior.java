@@ -132,6 +132,21 @@ public final class Interior {
         return m;
     }
 
+    /** Indicator stalk sticking out to the left (+X) of the steering column; origin at the pivot. */
+    public static MeshBuilder stalk() {
+        MeshBuilder m = new MeshBuilder();
+        Models.white(m);
+        m.color(0.08f, 0.08f, 0.09f);
+        m.box(0.02f, -0.012f, 0, 0.05f, 0.03f, 0.035f, false);
+        m.color(0.13f, 0.13f, 0.14f);
+        m.box(0.1f, -0.008f, 0, 0.15f, 0.018f, 0.02f, false);
+        m.color(0.2f, 0.2f, 0.22f);
+        m.box(0.18f, -0.011f, 0, 0.035f, 0.024f, 0.026f, false);
+        m.color(0.55f, 0.57f, 0.6f);
+        m.box(0.155f, 0.002f, -0.011f, 0.02f, 0.004f, 0.004f, false);
+        return m;
+    }
+
     private static float[] torus(double a, double b, float R, float r) {
         float cx = (float) Math.cos(a) * R, cy = (float) Math.sin(a) * R;
         float nx = (float) Math.cos(a), ny = (float) Math.sin(a);

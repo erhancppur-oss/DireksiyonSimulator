@@ -61,6 +61,47 @@ public final class SignArt {
             {KAYGAN, CAT_T, "Kaygan Yol", "Yol yüzeyi kaygan olabilir; ani fren ve dönüşten kaçının."},
     };
 
+    /** English name and meaning for each GUIDE entry (same order). */
+    public static final String[][] GUIDE_EN = {
+            {"STOP", "You must stop completely at the junction; go after giving way to the main road."},
+            {"Give Way", "Give priority to traffic on the main road. If it is clear you may go without stopping."},
+            {"Main Road", "You are on the main road and have priority at junctions."},
+            {"Speed Limit 30", "No faster than 30 km/h after this sign (schools, residential areas)."},
+            {"Speed Limit 50", "General limit for cars in built-up areas."},
+            {"Speed Limit 70", "Limit raised by sign (wide, divided town roads)."},
+            {"End of Speed Limit", "The signed limit ends here; the general limit applies."},
+            {"Minimum Speed", "You may not drive slower than the speed shown (blue sign)."},
+            {"Pedestrian Crossing", "Marks the crossing. Give way to pedestrians on it."},
+            {"Pedestrian Crossing Ahead", "A pedestrian crossing is ahead; slow down and take care."},
+            {"School Crossing", "School area; children may step into the road. Slow down."},
+            {"Traffic Signals", "Traffic lights ahead."},
+            {"Uncontrolled Junction", "Junction without lights or signs; give way to traffic from the right."},
+            {"Main Road – Side Road Junction", "The thick line is the main road; traffic from the side road gives way."},
+            {"Roundabout Ahead", "Roundabout ahead. Give way to vehicles on it."},
+            {"Go Round the Island", "Drive anticlockwise around the roundabout island."},
+            {"Level Crossing with Barriers", "Railway crossing with barriers. Do not cross while they are closing."},
+            {"Railway Crossing (Crossbuck)", "Placed right before the tracks; always give way to the train."},
+            {"No Horn", "Use of the horn is forbidden (near hospitals and schools)."},
+            {"Hospital", "Hospital nearby. Keep quiet and watch for ambulances."},
+            {"Parking", "Shows where vehicles may park."},
+            {"No Parking", "No parking on this stretch; a short stop is allowed."},
+            {"No Stopping or Parking", "You may not even stop on this stretch."},
+            {"Bus Stop", "Public transport stop. No parking within 15 m."},
+            {"No Entry", "Vehicles may not enter in this direction (exit of a one-way street)."},
+            {"Road Closed to Vehicles", "No motor vehicles in either direction."},
+            {"No Left Turn", "Turning left at the junction is forbidden."},
+            {"No Right Turn", "Turning right at the junction is forbidden."},
+            {"No U-Turn", "U-turns are forbidden."},
+            {"No Overtaking", "No overtaking on this stretch."},
+            {"Turn Right Ahead", "You may only go right (blue circle)."},
+            {"Two-Way Traffic", "A one-way road becomes two-way."},
+            {"Road Narrows", "The road narrows ahead; reduce speed."},
+            {"Slippery Road", "The surface may be slippery; avoid sudden braking and steering."},
+    };
+
+    public static String guideName(int i) { return com.maximasoft.direksiyon.engine.T.en ? GUIDE_EN[i][0] : (String) GUIDE[i][2]; }
+    public static String guideDesc(int i) { return com.maximasoft.direksiyon.engine.T.en ? GUIDE_EN[i][1] : (String) GUIDE[i][3]; }
+
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     static final int RED = 0xFFD32F2F, BLUE = 0xFF1565C0, YELLOW = 0xFFFFC400, WHITE = 0xFFFFFFFF, BLACK = 0xFF111111;
 
@@ -458,10 +499,10 @@ public final class SignArt {
 
     public static String category(int cat) {
         switch (cat) {
-            case CAT_T: return "Tehlike Uyarı İşareti";
-            case CAT_TT: return "Trafik Tanzim İşareti";
-            case CAT_B: return "Bilgi İşareti";
-            default: return "Yer İşareti";
+            case CAT_T: return com.maximasoft.direksiyon.engine.T.t("Tehlike Uyarı İşaretleri", "Warning Signs");
+            case CAT_TT: return com.maximasoft.direksiyon.engine.T.t("Trafik Tanzim İşaretleri", "Regulatory Signs");
+            case CAT_B: return com.maximasoft.direksiyon.engine.T.t("Bilgi İşaretleri", "Information Signs");
+            default: return com.maximasoft.direksiyon.engine.T.t("Yer İşaretleri", "Road Markings");
         }
     }
 

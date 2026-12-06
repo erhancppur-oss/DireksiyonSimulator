@@ -12,7 +12,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  */
 public final class World {
     public interface Listener {
-        void onSpeak(String text, int kind);
+        /** Speech / subtitle in both languages; the UI picks the subtitle and the voice language. */
+        void onSpeak(String tr, String en, int kind);
         void onViolation(Event e);
         void onFinished(World w);
     }
@@ -24,8 +25,9 @@ public final class World {
     public static final class Event {
         public final Rule rule;
         public final float time;
-        public final String detail;
-        Event(Rule r, float t, String d) { rule = r; time = t; detail = d; }
+        public final String detail, detailEn;
+        Event(Rule r, float t, String d, String dEn) { rule = r; time = t; detail = d; detailEn = dEn; }
+        public String detail(boolean en) { return en ? detailEn : detail; }
     }
 
     public static final class Decision {
@@ -56,6 +58,11 @@ public final class World {
     public final ArrayList<Event> log = new ArrayList<>();
     public boolean stopOnRed = true;
     public boolean praise = true;
+    /** The learner's first name (may be empty) for personal remarks. */
+    public String driverName = "";
+    /** Active accident scene (tow truck / ambulance), or null. */
+    public volatile Incident incident;
+    public int crashes;
 
     // ---- route ----
     public final ArrayList<Decision> route = new ArrayList<>();
@@ -153,6 +160,13 @@ public final class World {
         for (RoadNetwork.Node n : net.nodes) if (n.signal != null) n.signal.update(dt);
 
         Player p = player;
+        if (incident != null) {
+            traffic.update(dt, night);
+            incident.update(dt, p);
+            if (incident.done && !finished) finish();
+            while (!later.isEmpty()) later.poll().run();
+            return;
+        }
         handleSteer();
         if (p.physics(dt)) addViolation(Rule.STALL, "");
         p.updateLateral(dt);
@@ -253,16 +267,17 @@ public final class World {
         int target = lane.laneIdx + (d > 0 ? 1 : -1);
         Path[] lanes = lane.forward ? lane.seg.ab : lane.seg.ba;
         if (target < 0) {
-            say("Karşı şeride geçemezsiniz. Burası iki yönlü yol; ters yöne girmek yasaktır.", SAY_HINT);
+            say("Karşı şeride geçemezsiniz. Burası iki yönlü yol; ters yöne girmek yasaktır.",
+                    "You cannot move into the oncoming lane. This is a two-way road; driving the wrong way is forbidden.", SAY_HINT);
             return;
         }
         if (target >= lanes.length) {
             if (p.kmh() > 25) {
-                say("Sağa yanaşmak için önce hızınızı 25 km/s altına düşürün.", SAY_HINT);
+                say("Sağa yanaşmak için önce hızınızı 25 km/s altına düşürün.", "Slow down below 25 km/h before pulling over.", SAY_HINT);
                 return;
             }
             // pull over to the curb
-            if (p.signal != Vehicle.SIG_RIGHT) addViolation(Rule.LANE_NO_SIGNAL, "Sağa yanaşırken sağa sinyal verilmedi.");
+            if (p.signal != Vehicle.SIG_RIGHT) addViolation(Rule.LANE_NO_SIGNAL, "Sağa yanaşırken sağa sinyal verilmedi.", "You did not signal right when pulling over.");
             p.latTarget = CURB;
             p.atCurb = true;
             return;
@@ -270,13 +285,15 @@ public final class World {
         Path to = lanes[target];
         int want = d > 0 ? Vehicle.SIG_RIGHT : Vehicle.SIG_LEFT;
         if (p.signal != want || p.signalOnTime < 0.8f) addViolation(Rule.LANE_NO_SIGNAL, "");
-        if (p.sinceMirror > 6f) addViolation(Rule.LANE_NO_MIRROR, "Şerit değiştirmeden önce AYNA tuşuyla kontrol yapın.");
+        if (p.sinceMirror > 6f) addViolation(Rule.LANE_NO_MIRROR, "Şerit değiştirmeden önce AYNA tuşuyla kontrol yapın.", "Check with the MIRROR button before changing lanes.");
         if (toEnd < 32) addViolation(Rule.SOLID_LINE, "");
         for (Vehicle o : to.vehicles) {
             if (Math.abs(o.s - p.s) < (o.len + p.len) / 2 + 0.5f) {
-                addViolation(Rule.CRASH, "Şerit değiştirirken yan şeritteki araca çarpıldı. Kör noktayı kontrol edin.");
+                addViolation(Rule.CRASH, "Şerit değiştirirken yan şeritteki araca çarpıldı. Kör noktayı kontrol edin.",
+                        "You hit a car in the next lane while changing lanes. Check your blind spot.");
                 o.remove();
                 p.v *= 0.3f;
+                onCrash(false);
                 break;
             }
         }
@@ -288,7 +305,7 @@ public final class World {
 
     private void pullOut() {
         Player p = player;
-        if (!p.engineOn) { say("Önce motoru çalıştırın.", SAY_HINT); return; }
+        if (!p.engineOn) { say("Önce motoru çalıştırın.", "Start the engine first.", SAY_HINT); return; }
         if (pullOutChecked < 2 && lesson.atCurb) {
             if (p.signal != Vehicle.SIG_LEFT) addViolation(Rule.PULL_OUT_NO_SIGNAL, "");
             if (p.sinceMirror > 6f) addViolation(Rule.PULL_OUT_NO_MIRROR, "");
@@ -311,34 +328,49 @@ public final class World {
         });
     }
 
+    /** Indicator stalk: sets the signal exactly (SIG_NONE cancels). */
+    public void cmdSignalSet(int which) {
+        post(() -> {
+            if (player.signal == which) return;
+            player.signal = which;
+            player.signalOnTime = 0;
+            player.signalOnDist = 0;
+            signalUnusedTime = 0;
+        });
+    }
+
     public void cmdMirror() {
         post(() -> { player.sinceMirror = 0; mirrorFlash = 1.2f; });
     }
 
-    public void cmdBelt() { post(() -> { player.belt = !player.belt; say(player.belt ? "Emniyet kemeri takıldı." : "Emniyet kemeri çıkarıldı.", SAY_INFO); }); }
-    public void cmdSeat() { post(() -> { player.seatSet = true; say("Koltuk ayarlandı.", SAY_INFO); }); }
-    public void cmdMirrors() { post(() -> { player.mirrorsSet = true; player.sinceMirror = 0; mirrorFlash = 1.2f; say("Aynalar ayarlandı.", SAY_INFO); }); }
+    public void cmdBelt() { post(() -> { player.belt = !player.belt; say(player.belt ? "Emniyet kemeri takıldı." : "Emniyet kemeri çıkarıldı.", player.belt ? "Seat belt fastened." : "Seat belt unfastened.", SAY_INFO); }); }
+    public void cmdSeat() { post(() -> { player.seatSet = true; say("Koltuk ayarlandı.", "Seat adjusted.", SAY_INFO); }); }
+    public void cmdMirrors() { post(() -> { player.mirrorsSet = true; player.sinceMirror = 0; mirrorFlash = 1.2f; say("Aynalar ayarlandı.", "Mirrors adjusted.", SAY_INFO); }); }
 
     public void cmdEngine() {
         post(() -> {
             Player p = player;
             if (p.engineOn) {
-                if (Math.abs(p.v) > 0.5f) { say("Araç hareket halindeyken motor kapatılmaz.", SAY_HINT); return; }
+                if (Math.abs(p.v) > 0.5f) { say("Araç hareket halindeyken motor kapatılmaz.", "Do not switch off the engine while moving.", SAY_HINT); return; }
                 p.engineOn = false;
-                say("Motor durduruldu.", SAY_INFO);
+                say("Motor durduruldu.", "Engine switched off.", SAY_INFO);
                 return;
             }
             boolean neutral = p.manual ? (p.gear == 0 || p.clutch) : (p.gear == 0 || p.gear == 2);
-            if (!neutral) { say(p.manual ? "Motoru çalıştırmak için debriyaja basın veya boş vitese alın." : "Motoru çalıştırmak için vitesi P konumuna alın.", SAY_HINT); return; }
+            if (!neutral) {
+                if (p.manual) say("Motoru çalıştırmak için debriyaja basın veya boş vitese alın.", "Press the clutch or select neutral to start the engine.", SAY_HINT);
+                else say("Motoru çalıştırmak için vitesi P konumuna alın.", "Select P to start the engine.", SAY_HINT);
+                return;
+            }
             p.engineOn = true;
-            say("Motor çalıştı.", SAY_INFO);
+            say("Motor çalıştı.", "Engine started.", SAY_INFO);
         });
     }
 
     public void cmdHandbrake() {
         post(() -> {
             player.handbrake = !player.handbrake;
-            say(player.handbrake ? "El freni çekildi." : "El freni indirildi.", SAY_INFO);
+            say(player.handbrake ? "El freni çekildi." : "El freni indirildi.", player.handbrake ? "Handbrake on." : "Handbrake released.", SAY_INFO);
         });
     }
 
@@ -346,11 +378,11 @@ public final class World {
         post(() -> {
             Player p = player;
             if (p.manual) {
-                if (!p.clutch && p.engineOn) { say("Vites değiştirmek için önce debriyaja basın.", SAY_HINT); return; }
-                if (g == -1 && p.v > 0.5f) { say("Geri vitese araç dururken geçilir.", SAY_HINT); return; }
+                if (!p.clutch && p.engineOn) { say("Vites değiştirmek için önce debriyaja basın.", "Press the clutch before changing gear.", SAY_HINT); return; }
+                if (g == -1 && p.v > 0.5f) { say("Geri vitese araç dururken geçilir.", "Only select reverse when the car has stopped.", SAY_HINT); return; }
                 p.gear = g;
             } else {
-                if ((g == 0 || g == 1) && Math.abs(p.v) > 0.5f) { say("P ve R konumuna araç tamamen dururken geçilir.", SAY_HINT); return; }
+                if ((g == 0 || g == 1) && Math.abs(p.v) > 0.5f) { say("P ve R konumuna araç tamamen dururken geçilir.", "Only select P or R when the car has fully stopped.", SAY_HINT); return; }
                 p.gear = g;
             }
         });
@@ -379,16 +411,16 @@ public final class World {
                 }
                 addViolation(rule, "");
             } else if (praise && !lesson.exam && (nd.control == RoadNetwork.Control.ROUNDABOUT || nd.control == RoadNetwork.Control.UNCONTROLLED || nd.control == RoadNetwork.Control.YIELD) && hadToWait) {
-                sayPraise("Geçiş hakkını doğru verdiniz.");
+                sayPraise("Geçiş hakkını doğru verdiniz.", "You gave way correctly.");
             }
             hadToWait = false;
             // signals for turns (roundabout exit signal is checked separately)
             if (nd.control != RoadNetwork.Control.ROUNDABOUT && conn.turn != Path.STRAIGHT && nd.arms.size() > 2) {
                 int need = conn.turn == Path.LEFT ? Vehicle.SIG_LEFT : Vehicle.SIG_RIGHT;
-                if (p.signal == Vehicle.SIG_NONE || p.signal == Vehicle.SIG_HAZARD) addViolation(Rule.TURN_NO_SIGNAL, Path.turnName(conn.turn) + " dönüşte sinyal yoktu.");
+                if (p.signal == Vehicle.SIG_NONE || p.signal == Vehicle.SIG_HAZARD) addViolation(Rule.TURN_NO_SIGNAL, cap(Path.turnName(conn.turn)) + " dönüşte sinyal yoktu.", "No signal for the " + Path.turnName(conn.turn, true) + " turn.");
                 else if (p.signal != need) addViolation(Rule.TURN_WRONG_SIGNAL, "");
                 else if (p.signalOnDist < 12f && p.signalOnTime < 2.5f) addViolation(Rule.LATE_SIGNAL, "");
-                if (p.sinceMirror > 9f) addViolation(Rule.LANE_NO_MIRROR, "Dönüşten önce aynaya bakılmadı (AYNA tuşu).");
+                if (p.sinceMirror > 9f) addViolation(Rule.LANE_NO_MIRROR, "Dönüşten önce aynaya bakılmadı (AYNA tuşu).", "No mirror check before the turn (MIRROR button).");
                 turnSignalPending = true;
             } else if (nd.arms.size() == 2 && conn.turn != Path.STRAIGHT) {
                 turnSignalPending = p.signal != Vehicle.SIG_NONE;   // bends: signal optional
@@ -399,7 +431,7 @@ public final class World {
             if (d != null && d.node == nd) {
                 if (conn.to.fromArm == d.out) routeIdx++;
                 else {
-                    addViolation(Rule.INSTRUCTION, "İstenen: " + describe(d) + ".");
+                    addViolation(Rule.INSTRUCTION, "İstenen: " + describe(d, false) + ".", "Asked for: " + describe(d, true) + ".");
                     later.add(this::replan);
                 }
             }
@@ -418,8 +450,8 @@ public final class World {
             approachKey = -1;
             // waypoint progress
             if (wpIdx < lesson.waypoints.length && matches(to, lesson.waypoints[wpIdx])) wpIdx++;
-            if (to.seg.school && !lesson.exam) say("Okul bölgesi. Hız sınırı 30. Çocuklara dikkat edin.", SAY_HINT);
-            if (to.seg.hospital && !lesson.exam) say("Hastane bölgesi. Korna çalmak yasaktır.", SAY_HINT);
+            if (to.seg.school && !lesson.exam) say("Okul bölgesi. Hız sınırı 30. Çocuklara dikkat edin.", "School zone. Speed limit 30. Watch out for children.", SAY_HINT);
+            if (to.seg.hospital && !lesson.exam) say("Hastane bölgesi. Korna çalmak yasaktır.", "Hospital zone. Using the horn is forbidden.", SAY_HINT);
         }
     }
 
@@ -459,18 +491,20 @@ public final class World {
             overTime += dt;
             if (overTime > 1.0f && !speeding) {
                 speeding = true;
-                addViolation(Rule.SPEEDING, String.format("Sınır %d km/s, hızınız %d km/s.", (int) limit, Math.round(kmh)));
+                addViolation(Rule.SPEEDING, String.format("Sınır %d km/s, hızınız %d km/s.", (int) limit, Math.round(kmh)),
+                        String.format("Limit %d km/h, your speed %d km/h.", (int) limit, Math.round(kmh)));
             }
             if (kmh > limit + 30 && !heavySpeeding) {
                 heavySpeeding = true;
-                addViolation(Rule.SPEEDING_HEAVY, String.format("Sınır %d km/s, hızınız %d km/s.", (int) limit, Math.round(kmh)));
+                addViolation(Rule.SPEEDING_HEAVY, String.format("Sınır %d km/s, hızınız %d km/s.", (int) limit, Math.round(kmh)),
+                        String.format("Limit %d km/h, your speed %d km/h.", (int) limit, Math.round(kmh)));
             }
         } else {
             overTime = 0;
             if (kmh < limit) { speeding = false; heavySpeeding = false; }
         }
         if (path.kind == Path.CONNECTOR && (path.turn != Path.STRAIGHT || path.ringStart >= 0) && kmh > 32 && first("ft" + path.id + "_" + (int) (time / 30))) {
-            addViolation(Rule.FAST_TURN, String.format("Dönüşte hızınız %d km/s idi.", Math.round(kmh)));
+            addViolation(Rule.FAST_TURN, String.format("Dönüşte hızınız %d km/s idi.", Math.round(kmh)), String.format("You took the turn at %d km/h.", Math.round(kmh)));
         }
 
         // approach to junction: stop line, lights, STOP sign
@@ -487,7 +521,8 @@ public final class World {
                 if (st == Signal.YELLOW && lastLightState == Signal.GREEN && toLine > 0) yellowDist = toLine;
                 lastLightState = st;
                 if (prevFront <= path.stopS && front > path.stopS && p.v > 0.3f && prevPath == path) {
-                    if (st == Signal.RED || st == Signal.RED_AMBER) addViolation(Rule.RED_LIGHT, st == Signal.RED_AMBER ? "Kırmızı-sarı birlikte yanarken geçildi: bu 'hazırlan' demektir." : "");
+                    if (st == Signal.RED || st == Signal.RED_AMBER) addViolation(Rule.RED_LIGHT, st == Signal.RED_AMBER ? "Kırmızı-sarı birlikte yanarken geçildi: bu 'hazırlan' demektir." : "",
+                            st == Signal.RED_AMBER ? "You went on red and amber together: that only means get ready." : "");
                     else if (st == Signal.YELLOW && yellowDist > 0) {
                         float need = p.v * 0.8f + p.v * p.v / (2 * 4.5f);
                         if (yellowDist > need + 3) addViolation(Rule.YELLOW_LIGHT, "");
@@ -497,13 +532,13 @@ public final class World {
                     addViolation(Rule.STOP_LINE, "");
                 }
                 if ((st == Signal.RED) && p.v < 0.1f && toLine >= 0 && toLine < 12 && praise && first("redok" + key + "_" + (int) (time / 60))) {
-                    sayPraise("Kırmızıda doğru yerde durdunuz.");
+                    sayPraise("Kırmızıda doğru yerde durdunuz.", "You stopped in the right place at the red light.");
                 }
                 if (st != Signal.GREEN && toLine < 40 && toLine > 0) hadToWait = true;
             } else if (nd.control == RoadNetwork.Control.STOP && !arm.major) {
                 if (prevFront <= path.stopS && front > path.stopS && prevPath == path) {
                     if (minVNearStop > 0.35f) addViolation(Rule.STOP_SIGN, "");
-                    else if (praise && !lesson.exam) sayPraise("DUR levhasında tam durdunuz.");
+                    else if (praise && !lesson.exam) sayPraise("DUR levhasında tam durdunuz.", "You made a full stop at the STOP sign.");
                 }
                 if (p.v < 0.1f && toLine < -0.8f && toLine > -5 && first("sl" + key + "_" + (int) (time / 40))) addViolation(Rule.STOP_LINE, "");
                 hadToWait = true;
@@ -517,7 +552,7 @@ public final class World {
                 RoadNetwork.LevelCrossing lc = path.rail;
                 if (prevFront <= stopPt && front > stopPt && p.v > 0.2f && prevPath == path && (lc.warning || lc.barrier > 0.05f)) addViolation(Rule.RAILWAY, "");
                 if (lc.warning && p.v < 0.1f && front <= stopPt + 0.5f && front > stopPt - 25 && praise && first("railok" + (int) (time / 60)))
-                    sayPraise("Hemzemin geçitte doğru şekilde durdunuz.");
+                    sayPraise("Hemzemin geçitte doğru şekilde durdunuz.", "You stopped correctly at the level crossing.");
                 trainNear = lc.warning && Math.abs(path.railS - front) < 120;
             } else trainNear = false;
         }
@@ -534,7 +569,8 @@ public final class World {
                 for (Pedestrian ped : cw.peds) {
                     if (ped.state != Pedestrian.CROSS || !ped.onRoad()) continue;
                     if (Math.abs(ped.acrossPos() - across) < 4.2f && first("ped" + cw.id + "_" + (int) (time / 15))) {
-                        addViolation(Rule.PEDESTRIAN, DEBUG ? "cw=" + cw.id + " mid=" + cw.midblock + " ped=" + ped.acrossPos() + " me=" + across + " forced=" + ped.forced + " v=" + p.v : "");
+                        String dbg = DEBUG ? "cw=" + cw.id + " mid=" + cw.midblock + " ped=" + ped.acrossPos() + " me=" + across + " forced=" + ped.forced + " v=" + p.v : "";
+                        addViolation(Rule.PEDESTRIAN, dbg, dbg);
                     }
                 }
             }
@@ -546,7 +582,7 @@ public final class World {
             }
             // praise for waiting
             if (praise && !lesson.exam && Math.abs(p.v) < 0.3f && along < -1 && along > -14 && Traffic.pedBlocking(cw) && first("pedok" + cw.id + "_" + (int) (time / 30))) {
-                sayPraise("Yayaya yol verdiniz, aferin.");
+                sayPraise("Yayaya yol verdiniz, aferin.", "You gave way to the pedestrian, well done.");
             }
         }
         if (Math.abs(p.v) < 0.05f) stopTime += dt; else stopTime = 0;
@@ -558,9 +594,10 @@ public final class World {
             float dx = ped.x - p.x, dy = ped.y - p.y;
             float fwd = dx * p.hx + dy * p.hy, side = Math.abs(dx * p.hy - dy * p.hx);
             if (Math.abs(fwd) < p.len / 2 + 0.3f && side < p.width / 2 + 0.3f && Math.abs(p.v) > 1.2f) {
-                addViolation(Rule.HIT_PEDESTRIAN, "");
-                ped.state = Pedestrian.DONE;
+                addViolation(Rule.HIT_PEDESTRIAN, "", "");
                 p.v = 0;
+                startAmbulance(ped);
+                return;
             }
         }
 
@@ -569,17 +606,23 @@ public final class World {
             for (int i = 0; i < traffic.cars.size(); i++) {
                 Vehicle o = traffic.cars.get(i);
                 if (collide(p, o)) {
-                    addViolation(Rule.CRASH, DEBUG ? "other=" + (o.path.kind == Path.LANE ? "lane" : "conn turn=" + o.path.turn) + " me=" + (p.path.kind == Path.LANE ? "lane" : "conn") + " ov=" + o.v + " v=" + p.v + " ring=" + (o.path.ringStart >= 0) : "");
+                    String dbg = DEBUG ? "other=" + (o.path.kind == Path.LANE ? "lane" : "conn turn=" + o.path.turn) + " me=" + (p.path.kind == Path.LANE ? "lane" : "conn") + " ov=" + o.v + " v=" + p.v + " ring=" + (o.path.ringStart >= 0) : "";
+                    addViolation(Rule.CRASH, dbg, dbg);
                     o.remove();
                     p.v = 0;
                     crashCooldown = 3f;
+                    onCrash(false);
+                    if (incident != null) return;
                     break;
                 }
             }
             if (traffic.trainHits(p.x, p.y, 1.5f)) {
-                addViolation(Rule.CRASH, "Trene çarpıldı! Hemzemin geçitte bariyer kapanırken asla geçmeyin.");
+                addViolation(Rule.CRASH, "Trene çarpıldı! Hemzemin geçitte bariyer kapanırken asla geçmeyin.",
+                        "You were hit by the train! Never cross while the barriers are closing.");
                 p.v = 0;
                 crashCooldown = 5f;
+                onCrash(true);
+                if (incident != null) return;
             }
         }
 
@@ -587,7 +630,8 @@ public final class World {
         float gap = gapAhead();
         if (kmh > 20 && gap < kmh / 2f * 0.7f && gap < 60) {
             followTime += dt;
-            if (followTime > 2.5f && first("fd" + (int) (time / 20))) addViolation(Rule.FOLLOW_DISTANCE, String.format("Mesafe %d m, olması gereken en az %d m.", Math.round(gap), Math.round(kmh / 2)));
+            if (followTime > 2.5f && first("fd" + (int) (time / 20))) addViolation(Rule.FOLLOW_DISTANCE, String.format("Mesafe %d m, olması gereken en az %d m.", Math.round(gap), Math.round(kmh / 2)),
+                    String.format("Gap %d m, it should be at least %d m.", Math.round(gap), Math.round(kmh / 2)));
         } else followTime = 0;
 
         // emergency vehicles
@@ -606,7 +650,7 @@ public final class World {
             }
             if (o == ambulance && behind < -8 && !ambulancePassedPraised && praise && !lesson.exam) {
                 ambulancePassedPraised = true;
-                if (!hasRule(Rule.EMERGENCY)) sayPraise("Ambulansa yol verdiniz. Hayat kurtarmaya yardım ettiniz.");
+                if (!hasRule(Rule.EMERGENCY)) sayPraise("Ambulansa yol verdiniz. Hayat kurtarmaya yardım ettiniz.", "You made way for the ambulance. You helped save a life.");
             }
         }
 
@@ -622,7 +666,7 @@ public final class World {
         if (horn && !hornWasDown && hornCooldown <= 0) {
             hornCooldown = 6f;
             boolean hospital = path.seg != null && path.seg.hospital || (path.kind == Path.CONNECTOR && path.to.seg.hospital);
-            if (hospital) addViolation(Rule.HORN, "Hastane bölgesinde korna çalınmaz.");
+            if (hospital) addViolation(Rule.HORN, "Hastane bölgesinde korna çalınmaz.", "No horn in the hospital zone.");
             else if (gapAhead() > 18 && nearestPedAhead() > 18) addViolation(Rule.HORN, "");
         }
         hornWasDown = horn;
@@ -769,25 +813,25 @@ public final class World {
             traffic.clearAround(p.x - p.hx * 40, p.y - p.hy * 40, 30);
             ambulance = traffic.spawnAmbulance(lane, s0);
             if (ambulance == null) ambulance = traffic.spawnAmbulance(ls[ls.length - 1], s0);
-            if (!lesson.exam) say("Arkadan sirenli bir ambulans geliyor! Sağ şeride geçip yavaşlayın.", SAY_HINT);
+            if (!lesson.exam) say("Arkadan sirenli bir ambulans geliyor! Sağ şeride geçip yavaşlayın.", "An ambulance with its siren on is coming from behind! Move to the right lane and slow down.", SAY_HINT);
         }
 
         if (lesson.train && path.railS >= 0 && !traffic.trainActive) {
             float d = path.railS - front;
             if (d > 70 && d < 150 && first("tr" + path.id + "_" + (int) (time / 90))) {
                 traffic.scheduleTrainAt(path.rail.x, Math.max(6f, d / Math.max(p.v, 7f)) + 4f);
-                if (!lesson.exam) say("Hemzemin geçide yaklaşıyorsunuz. Işıklara ve bariyere dikkat!", SAY_HINT);
+                if (!lesson.exam) say("Hemzemin geçide yaklaşıyorsunuz. Işıklara ve bariyere dikkat!", "You are approaching a level crossing. Watch the lights and the barrier!", SAY_HINT);
             }
         }
 
         // lesson hints near junctions (not in the exam)
         if (!lesson.exam && toEnd < 70 && toEnd > 40 && first("hint" + path.id + "_" + (int) (time / 60))) {
             switch (nd.control) {
-                case STOP: if (!path.toArm.major) say("DUR levhası: çizgide tam durun, sonra ana yolu kontrol edin.", SAY_HINT); break;
-                case YIELD: if (!path.toArm.major) say("YOL VER levhası: ana yoldaki araçlara yol verin.", SAY_HINT); break;
-                case UNCONTROLLED: say("Kontrolsüz kavşak: sağdan gelen araca yol verin.", SAY_HINT); break;
-                case ROUNDABOUT: say("Dönel kavşak: içerideki araçlara yol verin, çıkarken sağa sinyal verin.", SAY_HINT); break;
-                case SIGNAL: say("Işıklı kavşak yaklaşıyor. Hızınızı azaltın.", SAY_HINT); break;
+                case STOP: if (!path.toArm.major) say("DUR levhası: çizgide tam durun, sonra ana yolu kontrol edin.", "STOP sign: stop fully at the line, then check the main road.", SAY_HINT); break;
+                case YIELD: if (!path.toArm.major) say("YOL VER levhası: ana yoldaki araçlara yol verin.", "GIVE WAY sign: give way to traffic on the main road.", SAY_HINT); break;
+                case UNCONTROLLED: say("Kontrolsüz kavşak: sağdan gelen araca yol verin.", "Uncontrolled junction: give way to traffic from the right.", SAY_HINT); break;
+                case ROUNDABOUT: say("Dönel kavşak: içerideki araçlara yol verin, çıkarken sağa sinyal verin.", "Roundabout: give way to cars on it and signal right when you leave.", SAY_HINT); break;
+                case SIGNAL: say("Işıklı kavşak yaklaşıyor. Hızınızı azaltın.", "Traffic lights ahead. Slow down.", SAY_HINT); break;
                 default: break;
             }
         }
@@ -920,11 +964,27 @@ public final class World {
         return out;
     }
 
-    public String describe(Decision d) {
+    public String describe(Decision d, boolean en) {
+        if (en) {
+            if (d.node.control == RoadNetwork.Control.ROUNDABOUT) return "the " + ordinalEn(d.exitNo) + " exit at the roundabout";
+            if (d.node.arms.size() == 2) return "follow the road";
+            return d.turn == Path.STRAIGHT ? "straight on" : "turn " + Path.turnName(d.turn, true);
+        }
         if (d.node.control == RoadNetwork.Control.ROUNDABOUT) return "dönel kavşaktan " + ordinal(d.exitNo) + " çıkış";
         if (d.node.arms.size() == 2) return "yolu takip";
         return d.turn == Path.STRAIGHT ? "düz devam" : Path.turnName(d.turn) + " dönüş";
     }
+
+    static String ordinalEn(int n) {
+        switch (n) {
+            case 1: return "first";
+            case 2: return "second";
+            case 3: return "third";
+            default: return "fourth";
+        }
+    }
+
+    private static String cap(String s) { return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(T.TR) + s.substring(1); }
 
     static String ordinal(int n) {
         switch (n) {
@@ -940,10 +1000,10 @@ public final class World {
         Decision d = currentDecision();
         if (d == null) {
             instrTurn = -1;
-            if (lesson.goal == Lesson.GOAL_PARK) instruction = "Park alanına sağa yanaşıp park edin";
-            else if (lesson.goal == Lesson.GOAL_CURB) instruction = "Uygun bir yerde sağa yanaşıp durun";
-            else if (lesson.goal == Lesson.GOAL_FREE) instruction = "Serbest sürüş";
-            else instruction = "Yolu takip edin";
+            if (lesson.goal == Lesson.GOAL_PARK) instruction = T.t("Park alanına sağa yanaşıp park edin", "Pull over into the parking area and park");
+            else if (lesson.goal == Lesson.GOAL_CURB) instruction = T.t("Uygun bir yerde sağa yanaşıp durun", "Pull over on the right where it is safe");
+            else if (lesson.goal == Lesson.GOAL_FREE) instruction = T.t("Serbest sürüş", "Free drive");
+            else instruction = T.t("Yolu takip edin", "Follow the road");
             return;
         }
         Path lane = p.path.kind == Path.LANE ? p.path : null;
@@ -953,27 +1013,28 @@ public final class World {
         else dist = 999;
         instrDist = dist;
         instrTurn = d.node.control == RoadNetwork.Control.ROUNDABOUT ? 10 + d.exitNo : d.turn;
-        String what;
-        if (d.node.control == RoadNetwork.Control.ROUNDABOUT) what = "Dönel kavşaktan " + ordinal(d.exitNo) + " çıkıştan çıkın";
-        else if (d.node.arms.size() == 2) what = "Yolu takip edin";
-        else if (d.turn == Path.STRAIGHT) what = "Kavşaktan düz devam edin";
-        else what = "Kavşaktan " + Path.turnName(d.turn) + " dönün";
-        instruction = what;
+        String what, whatEn;
+        if (d.node.control == RoadNetwork.Control.ROUNDABOUT) { what = "Dönel kavşaktan " + ordinal(d.exitNo) + " çıkıştan çıkın"; whatEn = "Take the " + ordinalEn(d.exitNo) + " exit at the roundabout"; }
+        else if (d.node.arms.size() == 2) { what = "Yolu takip edin"; whatEn = "Follow the road"; }
+        else if (d.turn == Path.STRAIGHT) { what = "Kavşaktan düz devam edin"; whatEn = "Go straight on at the junction"; }
+        else { what = "Kavşaktan " + Path.turnName(d.turn) + " dönün"; whatEn = "Turn " + Path.turnName(d.turn, true) + " at the junction"; }
+        instruction = T.t(what, whatEn);
         if (lane != null && lane.toArm.node == d.node) {
             if (!d.announced && dist < 140) {
                 d.announced = true;
                 if (d.node.arms.size() > 2) {
-                    String extra = "";
-                    if (lane.laneCount > 1 && d.turn == Path.LEFT && lane.laneIdx != 0 && !lesson.exam) extra = " Sol şeride geçin.";
-                    if (lane.laneCount > 1 && d.turn == Path.RIGHT && lane.laneIdx != lane.laneCount - 1 && !lesson.exam) extra = " Sağ şeride geçin.";
-                    say("İleriden " + what.substring(0, 1).toLowerCase(new java.util.Locale("tr")) + what.substring(1) + "." + extra, SAY_INSTR);
+                    String extra = "", extraEn = "";
+                    if (lane.laneCount > 1 && d.turn == Path.LEFT && lane.laneIdx != 0 && !lesson.exam) { extra = " Sol şeride geçin."; extraEn = " Move into the left lane."; }
+                    if (lane.laneCount > 1 && d.turn == Path.RIGHT && lane.laneIdx != lane.laneCount - 1 && !lesson.exam) { extra = " Sağ şeride geçin."; extraEn = " Move into the right lane."; }
+                    say("İleriden " + what.substring(0, 1).toLowerCase(T.TR) + what.substring(1) + "." + extra,
+                            "Up ahead, " + whatEn.substring(0, 1).toLowerCase(java.util.Locale.US) + whatEn.substring(1) + "." + extraEn, SAY_INSTR);
                 }
             }
             if (!d.reminded && dist < 48 && d.turn != Path.STRAIGHT && d.node.control != RoadNetwork.Control.ROUNDABOUT
                     && d.node.arms.size() > 2 && p.turnChoice != d.turn && !lesson.exam) {
                 d.reminded = true;
-                hint = d.turn == Path.LEFT ? "Dönüş için ◄ tuşuna basın" : "Dönüş için ► tuşuna basın";
-                say(d.turn == Path.LEFT ? "Sola dönmek için sol yön tuşuna basın, sinyali unutmayın." : "Sağa dönmek için sağ yön tuşuna basın, sinyali unutmayın.", SAY_HINT);
+                if (d.turn == Path.LEFT) say("Sola dönmek için ◄ tuşuna basın; sinyal kolunu aşağı çekmeyi unutmayın.", "Press ◄ to turn left; remember to pull the indicator stalk down.", SAY_HINT);
+                else say("Sağa dönmek için ► tuşuna basın; sinyal kolunu yukarı itmeyi unutmayın.", "Press ► to turn right; remember to push the indicator stalk up.", SAY_HINT);
             }
         }
     }
@@ -993,7 +1054,7 @@ public final class World {
         switch (lesson.goal) {
             case Lesson.GOAL_ROUTE:
                 if (routeDone && p.s > Math.min(55f, p.path.length * 0.5f)) {
-                    say("Görev tamamlandı.", SAY_INFO);
+                    say("Görev tamamlandı.", "Task completed.", SAY_INFO);
                     finishTimer = 1.5f;
                 }
                 break;
@@ -1005,12 +1066,14 @@ public final class World {
                     if (!parkJudged) {
                         parkJudged = true;
                         judgeParkSpot();
-                        say("Şimdi el frenini çekin, vitesi " + (p.manual ? "boşa" : "P konumuna") + " alın ve motoru durdurun.", SAY_INSTR);
+                        say("Şimdi el frenini çekin, vitesi " + (p.manual ? "boşa" : "P konumuna") + " alın ve motoru durdurun.",
+                                "Now apply the handbrake, select " + (p.manual ? "neutral" : "P") + " and switch off the engine.", SAY_INSTR);
                     }
                     boolean secured = p.handbrake && (p.manual ? (p.gear == 0 || p.gear == 1 || p.gear == -1) : p.gear == 0);
                     if (secured && (!p.engineOn || curbTime > 12f)) {
-                        if (p.engineOn && first("eng")) addViolation(Rule.PARK_INCOMPLETE, "Motor durdurulmadı.");
-                        say("Park tamamlandı. Sınav bitti.", SAY_INFO);
+                        if (p.engineOn && first("eng")) addViolation(Rule.PARK_INCOMPLETE, "Motor durdurulmadı.", "The engine was not switched off.");
+                        if (lesson.exam) say("Park tamamlandı. Sınav bitti.", "Parking complete. The exam is over.", SAY_INFO);
+                        else say("Park tamamlandı. Ders bitti.", "Parking complete. The lesson is over.", SAY_INFO);
                         finishTimer = 1.5f;
                     } else if (curbTime > 25f) {
                         addViolation(Rule.PARK_INCOMPLETE, "");
@@ -1034,35 +1097,37 @@ public final class World {
         float rear = p.s - p.len / 2, front = p.s + p.len / 2;
         // near a crosswalk or junction (5 m)
         for (Path.CwRef r : lane.crosswalks) {
-            if (front > r.s - 2 - 5 && rear < r.s + 2 + 5) { addViolation(Rule.PARK_FORBIDDEN, "Yaya geçidine 5 m'den yakın park edildi."); return; }
+            if (front > r.s - 2 - 5 && rear < r.s + 2 + 5) { addViolation(Rule.PARK_FORBIDDEN, "Yaya geçidine 5 m'den yakın park edildi.", "Parked within 5 m of a pedestrian crossing."); return; }
         }
-        if (front > lane.length - 5 || rear < 5) { addViolation(Rule.PARK_FORBIDDEN, "Kavşağa 5 m'den yakın park edildi."); return; }
+        if (front > lane.length - 5 || rear < 5) { addViolation(Rule.PARK_FORBIDDEN, "Kavşağa 5 m'den yakın park edildi.", "Parked within 5 m of a junction."); return; }
         if (lane.forward && s.busStop && front > s.busFrom - 15 && rear < s.busTo + 15) {
-            addViolation(Rule.PARK_FORBIDDEN, "Otobüs durağına 15 m'den yakın park edildi.");
+            addViolation(Rule.PARK_FORBIDDEN, "Otobüs durağına 15 m'den yakın park edildi.", "Parked within 15 m of a bus stop.");
             return;
         }
         if (lesson.goal == Lesson.GOAL_PARK) {
             boolean inBay = lane.forward && s.parkFrom >= 0 && rear > s.parkFrom - 1.5f && front < s.parkTo + 1.5f;
-            if (!inBay) addViolation(Rule.PARK_INCOMPLETE, "Araç işaretli park alanının dışında.");
-            else if (praise) sayPraise("Park alanına doğru yanaştınız.");
+            if (!inBay) addViolation(Rule.PARK_INCOMPLETE, "Araç işaretli park alanının dışında.", "The car is outside the marked parking area.");
+            else if (praise) sayPraise("Park alanına doğru yanaştınız.", "You pulled into the parking area correctly.");
         }
     }
 
     private void finish() {
         finished = true;
-        passed = !failed && score >= 70;
+        passed = !failed && score >= 70 && incident == null;
         if (listener != null) listener.onFinished(this);
     }
 
     // =====================================================================================
     // violations / speech
     // =====================================================================================
-    public void addViolation(Rule r, String detail) {
-        if (finished) return;
+    public void addViolation(Rule r, String detail) { addViolation(r, detail, detail); }
+
+    public void addViolation(Rule r, String detail, String detailEn) {
+        if (finished || incident != null) return;
         Float last = lastRuleTime.get(r);
         if (last != null && time - last < 4f) return;
         lastRuleTime.put(r, time);
-        Event e = new Event(r, time, detail);
+        Event e = new Event(r, time, detail, detailEn);
         synchronized (log) { log.add(e); }
         score = Math.max(0, score - r.sev.points);
         switch (r.sev) {
@@ -1083,14 +1148,69 @@ public final class World {
         return false;
     }
 
-    private void say(String s, int kind) {
-        if (kind == SAY_HINT) hint = s;
-        if (listener != null) listener.onSpeak(s, kind);
+    private void say(String tr, String en, int kind) {
+        if (kind == SAY_HINT) hint = T.t(tr, en);
+        if (listener != null) listener.onSpeak(tr, en, kind);
     }
 
-    private void sayPraise(String s) {
+    private void sayPraise(String tr, String en) {
         if (lesson.exam) return;
-        say(s, SAY_PRAISE);
+        say(tr, en, SAY_PRAISE);
+    }
+
+    private String named() { return driverName == null || driverName.isEmpty() ? "" : driverName + ", "; }
+
+    // =====================================================================================
+    // accident scenes
+    // =====================================================================================
+    /** After a collision: too many crashes (or a crash that ends the exam, or the train) call the tow truck. */
+    private void onCrash(boolean train) {
+        crashes++;
+        boolean examEnds = lesson.exam && stopOnRed;
+        if (crashes >= 3 || train || examEnds) startTow();
+        else if (crashes == 2) say(named() + "bu ikinci kazanız. Bir kaza daha olursa aracı çekici alacak.",
+                named() + "that is your second crash. One more and the car will be towed away.", SAY_INFO);
+    }
+
+    /** Test hook: start the tow (false) or ambulance (true) scene now. */
+    public void debugIncident(boolean ambulance) {
+        post(() -> {
+            Pedestrian best = null;
+            float bd = Float.MAX_VALUE;
+            if (ambulance) for (Pedestrian q : traffic.peds) {
+                float d = (q.x - player.x) * (q.x - player.x) + (q.y - player.y) * (q.y - player.y);
+                if (d < bd) { bd = d; best = q; }
+            }
+            if (best != null) startAmbulance(best); else startTow();
+        });
+    }
+
+    private void startTow() {
+        if (incident != null || finished) return;
+        finishTimer = -1;
+        Incident in = new Incident(Incident.TOW, player);
+        player.v = 0;
+        traffic.targetCars = 0;
+        traffic.clearAround(player.x, player.y, 110);
+        incident = in;
+        say(named() + "bu sürüşte çok fazla kaza yaptınız. Lütfen dörtlüleri yakın ve araçtan inin. Aracı çekici alacak.",
+                named() + "you have had too many crashes on this drive. Please switch on the hazard lights and get out of the car. A tow truck will take it away.", SAY_INFO);
+    }
+
+    private void startAmbulance(Pedestrian ped) {
+        if (incident != null || finished) return;
+        finishTimer = -1;
+        Incident in = new Incident(Incident.AMBULANCE, player);
+        ped.state = Pedestrian.DONE;
+        if (ped.cw != null) ped.cw.peds.remove(ped);
+        traffic.peds.remove(ped);
+        in.setVictim(ped);
+        player.v = 0;
+        traffic.targetCars = 0;
+        traffic.clearAround(player.x, player.y, 120);
+        incident = in;
+        say(named() + "yayaya çarptınız! Hemen durun, dörtlüleri yakın ve 112'yi arayın. Ambulans yolda.",
+                named() + "you have hit a pedestrian! Stop now, switch on the hazard lights and call 112. An ambulance is on its way.", SAY_INFO);
     }
 
     private boolean first(String key) { return once.add(key); }

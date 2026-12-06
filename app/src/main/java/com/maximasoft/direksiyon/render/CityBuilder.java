@@ -359,10 +359,69 @@ public final class CityBuilder {
                 float x = sd[0] + dx * t, y = sd[1] + dy * t;
                 if (ring != null && Math.hypot(x - ring.x, y - ring.y) < rr + 4) continue;
                 if (nearCrosswalk(x, y, 6)) continue;
-                if (count++ % 3 == 1) streetLight(x, y, -dy, dx);
+                int kind = count++;
+                if (kind % 3 == 1) streetLight(x, y, -dy, dx);
+                else if (kind % 7 == 3) simitCart(x, y, -dy, dx);
+                else if (kind % 11 == 5) kiosk(x, y, -dy, dx);
+                else if (kind % 7 == 6) teaTable(x, y);
                 else tree(x, y, CURB_H, 0.8f + rnd.nextFloat() * 0.4f);
             }
         }
+    }
+
+    /** Red-and-white simit cart with a glass case (fx, fy towards the road). */
+    private void simitCart(float x, float y, float fx, float fy) {
+        boolean alongX = Math.abs(fy) > 0.5f;   // cart long side parallel to the kerb
+        float sx = alongX ? 1.4f : 0.8f, sz = alongX ? 0.8f : 1.4f;
+        plain.color(0.78f, 0.1f, 0.1f);
+        plain.box(x, CURB_H + 0.55f, -y, sx, 0.5f, sz, false);
+        plain.color(0.95f, 0.95f, 0.93f);
+        plain.box(x, CURB_H + 1.05f, -y, sx * 0.95f, 0.08f, sz * 0.95f, false);
+        plain.color(0.75f, 0.85f, 0.9f);
+        plain.box(x, CURB_H + 1.13f, -y, sx * 0.9f, 0.45f, sz * 0.9f, false);
+        plain.color(0.82f, 0.55f, 0.22f);   // simit rings stacked inside
+        for (int i = -1; i <= 1; i++) {
+            float ox = alongX ? i * 0.4f : 0, oz = alongX ? 0 : i * 0.4f;
+            plain.cylinder(x + ox, CURB_H + 1.15f, -y + oz, 0.17f, 0.17f, 0.08f, 8, true);
+            plain.cylinder(x + ox, CURB_H + 1.25f, -y + oz, 0.17f, 0.17f, 0.08f, 8, true);
+        }
+        plain.color(0.95f, 0.95f, 0.93f);
+        plain.box(x, CURB_H + 1.58f, -y, sx, 0.06f, sz, false);
+        plain.color(0.1f, 0.1f, 0.1f);
+        plain.cylinder(x + (alongX ? 0.5f : 0.35f), CURB_H, -y + (alongX ? 0.35f : 0.5f), 0.22f, 0.22f, 0.05f, 8, true);
+        plain.cylinder(x - (alongX ? 0.5f : 0.35f), CURB_H, -y - (alongX ? 0.35f : 0.5f), 0.22f, 0.22f, 0.05f, 8, true);
+        plain.color(0.3f, 0.3f, 0.32f);
+        plain.cylinder(x, CURB_H, -y, 0.04f, 0.04f, 0.55f, 5, false);
+    }
+
+    /** Small newspaper / büfe kiosk with a blue-white band. */
+    private void kiosk(float x, float y, float fx, float fy) {
+        plain.color(0.93f, 0.92f, 0.88f);
+        plain.box(x, CURB_H, -y, 2.0f, 2.4f, 2.0f, false);
+        plain.color(0.1f, 0.35f, 0.7f);
+        plain.box(x, CURB_H + 2.0f, -y, 2.06f, 0.4f, 2.06f, false);
+        plain.color(0.6f, 0.75f, 0.85f);
+        plain.box(x + fx * 1.0f, CURB_H + 0.9f, -(y + fy * 1.0f), Math.abs(fy) > 0.5f ? 1.6f : 0.04f, 0.9f, Math.abs(fy) > 0.5f ? 0.04f : 1.6f, false);
+        plain.color(0.75f, 0.12f, 0.12f);
+        plain.box(x, CURB_H + 2.4f, -y, 2.3f, 0.12f, 2.3f, false);
+    }
+
+    /** Low tea table with tiny stools, as outside every çay ocağı. */
+    private void teaTable(float x, float y) {
+        plain.color(0.55f, 0.36f, 0.2f);
+        plain.box(x, CURB_H + 0.55f, -y, 0.7f, 0.05f, 0.7f, false);
+        plain.cylinder(x, CURB_H, -y, 0.05f, 0.05f, 0.55f, 5, false);
+        for (int i = 0; i < 4; i++) {
+            double a = Math.PI / 2 * i;
+            float sx = x + (float) Math.cos(a) * 0.65f, sy = y + (float) Math.sin(a) * 0.65f;
+            plain.color(0.2f, 0.4f, 0.75f);
+            plain.box(sx, CURB_H + 0.32f, -sy, 0.32f, 0.04f, 0.32f, false);
+            plain.color(0.15f, 0.15f, 0.17f);
+            plain.cylinder(sx, CURB_H, -sy, 0.03f, 0.03f, 0.32f, 4, false);
+        }
+        plain.color(0.85f, 0.4f, 0.15f);   // tea glasses
+        plain.cylinder(x + 0.12f, CURB_H + 0.6f, -y, 0.03f, 0.04f, 0.08f, 6, true);
+        plain.cylinder(x - 0.12f, CURB_H + 0.6f, -y - 0.1f, 0.03f, 0.04f, 0.08f, 6, true);
     }
 
     private boolean nearCrosswalk(float x, float y, float d) {
@@ -475,6 +534,45 @@ public final class CityBuilder {
             // facade texture: v = 0 at top of a storey; one tile per storey/bay
             float floorsLeft = (base + H - y0) / 3f;
             fm.quad(a[0], y0, -a[1], b[0], y0, -b[1], b[0], base + H, -b[1], a[0], base + H, -a[1], 0, floorsLeft, bays, 0);
+        }
+        // balconies with railings, satellite dishes and the odd Turkish flag on the street side
+        if (floors >= 2 && rnd.nextInt(10) < 7) {
+            float mx = (fl[0] + fr[0]) / 2, mn = (fl[1] + fr[1]) / 2;
+            boolean faceY = Math.abs(fy) > 0.5f;
+            float bw = Math.min(w * 0.55f, 7f), bd = 1.2f;
+            int first = shop ? 1 : 1;
+            boolean flagDone = false;
+            for (int f = first; f < floors; f++) {
+                float by = base + f * 3f;
+                float ccx = mx + fx * bd / 2, ccn = mn + fy * bd / 2;
+                plain.color(0.82f, 0.8f, 0.76f);
+                plain.box(ccx, by - 0.15f, -ccn, faceY ? bw : bd, 0.15f, faceY ? bd : bw, false);
+                plain.color(0.28f, 0.3f, 0.33f);
+                float ox = mx + fx * (bd - 0.03f), on = mn + fy * (bd - 0.03f);
+                plain.box(ox, by, -on, faceY ? bw : 0.05f, 0.95f, faceY ? 0.05f : bw, false);
+                if (!flagDone && rnd.nextInt(6) == 0) {
+                    // Turkish flag hanging from the railing
+                    float[] uv = Textures.signUV(59);
+                    float tx = faceY ? 1 : 0, tn = faceY ? 0 : 1;
+                    float px = ox + fx * 0.06f, pn = on + fy * 0.06f, hw2 = 0.75f;
+                    signs.color(1, 1, 1);
+                    signs.uvRect(uv[0], uv[1] + (uv[3] - uv[1]) * 0.81f, uv[2], uv[1] + (uv[3] - uv[1]) * 0.19f);
+                    signs.quad(px - tx * hw2, by - 0.1f, -(pn - tn * hw2), px + tx * hw2, by - 0.1f, -(pn + tn * hw2),
+                            px + tx * hw2, by + 0.9f, -(pn + tn * hw2), px - tx * hw2, by + 0.9f, -(pn - tn * hw2), 0, 0, 1, 1);
+                    signs.quad(px + tx * hw2, by - 0.1f, -(pn + tn * hw2), px - tx * hw2, by - 0.1f, -(pn - tn * hw2),
+                            px - tx * hw2, by + 0.9f, -(pn - tn * hw2), px + tx * hw2, by + 0.9f, -(pn + tn * hw2), 0, 0, 1, 1);
+                    Models.white(signs);
+                    flagDone = true;
+                }
+                if (rnd.nextInt(3) == 0) {
+                    // satellite dish beside the balcony
+                    float side = rnd.nextBoolean() ? 1 : -1;
+                    float tx = faceY ? 1 : 0, tn = faceY ? 0 : 1;
+                    float dx2 = mx + tx * side * (bw / 2 + 0.8f) + fx * 0.3f, dn2 = mn + tn * side * (bw / 2 + 0.8f) + fy * 0.3f;
+                    plain.color(0.88f, 0.88f, 0.86f);
+                    plain.sphere(dx2, by + 1.6f, -dn2, faceY ? 0.4f : 0.12f, 0.4f, faceY ? 0.12f : 0.4f, 8, 3);
+                }
+            }
         }
         // roof
         boolean tiled = rnd.nextInt(10) < 6 && floors <= 6;

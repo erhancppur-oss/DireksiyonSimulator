@@ -73,7 +73,7 @@ public class VehicleActivity extends Screen {
 
     private void refresh() {
         carList.removeAllViews();
-        for (int i = 0; i < CarSpec.PLAYABLE; i++) {
+        for (int i : CarSpec.PLAYABLE_IDS) {
             CarSpec s = CarSpec.ALL[i];
             boolean unlocked = Prefs.carUnlocked(i);
             boolean sel = Prefs.car() == i;

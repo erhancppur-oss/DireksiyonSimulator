@@ -29,9 +29,10 @@ public final class Models {
             default: break;
         }
         boolean box = model == CarSpec.VAN || model == CarSpec.MINIBUS || model == CarSpec.AMBULANCE;
-        float clear = model == CarSpec.SUV ? 0.42f : 0.32f;
-        float belt = box ? 1.0f : (model == CarSpec.SUV ? 1.08f : 0.95f);
-        float wr = model == CarSpec.SUV ? 0.37f : (box ? 0.33f : 0.31f);
+        boolean coupe = model == CarSpec.COUPE;
+        float clear = model == CarSpec.SUV ? 0.42f : model == CarSpec.CROSSOVER ? 0.38f : coupe ? 0.26f : 0.32f;
+        float belt = box ? 1.0f : (model == CarSpec.SUV ? 1.08f : model == CarSpec.CROSSOVER ? 1.02f : coupe ? 0.86f : 0.95f);
+        float wr = model == CarSpec.SUV ? 0.37f : model == CarSpec.CROSSOVER ? 0.35f : coupe ? 0.33f : (box ? 0.33f : 0.31f);
 
         // lower body
         m.tint();
@@ -46,6 +47,10 @@ public final class Models {
         // greenhouse
         float wsBase, roofF, roofR, rearBase;
         switch (model) {
+            case CarSpec.CITY: wsBase = L / 2 - 1.05f; roofF = L / 2 - 1.65f; roofR = -L / 2 + 0.4f; rearBase = -L / 2 + 0.1f; break;
+            case CarSpec.WAGON: wsBase = L / 2 - 1.4f; roofF = L / 2 - 2.1f; roofR = -L / 2 + 0.3f; rearBase = -L / 2 + 0.1f; break;
+            case CarSpec.CROSSOVER: wsBase = L / 2 - 1.3f; roofF = L / 2 - 2.0f; roofR = -L / 2 + 0.5f; rearBase = -L / 2 + 0.15f; break;
+            case CarSpec.COUPE: wsBase = L / 2 - 1.55f; roofF = L / 2 - 2.45f; roofR = -L / 2 + 1.5f; rearBase = -L / 2 + 0.6f; break;
             case CarSpec.HATCH: wsBase = L / 2 - 1.25f; roofF = L / 2 - 1.95f; roofR = -L / 2 + 0.45f; rearBase = -L / 2 + 0.12f; break;
             case CarSpec.SUV: wsBase = L / 2 - 1.3f; roofF = L / 2 - 2.0f; roofR = -L / 2 + 0.35f; rearBase = -L / 2 + 0.12f; break;
             case CarSpec.EV: wsBase = L / 2 - 1.35f; roofF = L / 2 - 2.25f; roofR = -L / 2 + 1.35f; rearBase = -L / 2 + 0.55f; break;

@@ -19,13 +19,19 @@ public final class Textures {
     public static final int SIGN_GRID = 8;
     /** Shop fronts: familiar Turkish chains (plain lettering, no logos) and local shops. */
     public static final String[] SHOPS = {"MİGROS", "ECZANE", "BİM", "A101", "ŞOK", "PTT", "ZİRAAT BANKASI", "SİMİT SARAYI",
-            "FIRIN", "KASAP", "TURKCELL", "LOKANTA", "KIRTASİYE", "ÇAY OCAĞI", "KUAFÖR", "BÜFE"};
+            "FIRIN", "KASAP", "TURKCELL", "LOKANTA", "KIRTASİYE", "ÇAY OCAĞI", "KUAFÖR", "BÜFE",
+            "BAKKAL", "BERBER", "DÖNER KEBAP", "BAKLAVACI", "MANAV", "KUYUMCU", "PİDE SALONU", "TERZİ",
+            "EMLAK", "BALIKÇI", "KÖFTECİ", "LOKUMCU", "NALBUR", "OPTİK", "PASTANE", "KAHVEHANE"};
     /** {band colour, text colour} per shop. */
     static final int[][] SHOP_COLORS = {
             {0xFFF47B20, 0xFFFFFFFF}, {0xFF2E7D32, 0xFFFFFFFF}, {0xFFFFFFFF, 0xFFE30613}, {0xFF0067B1, 0xFFFFFFFF},
             {0xFFFFD200, 0xFFE2001A}, {0xFFFFCC00, 0xFF1B2A6B}, {0xFFE30A17, 0xFFFFFFFF}, {0xFFC8102E, 0xFFFFFFFF},
             {0xFF8D5524, 0xFFFFF3E0}, {0xFFB71C1C, 0xFFFFFFFF}, {0xFF1D3A6E, 0xFFFFD100}, {0xFF4E342E, 0xFFFFE0B2},
-            {0xFF6A1B9A, 0xFFFFFFFF}, {0xFF2E4A3B, 0xFFFFE082}, {0xFFAD1457, 0xFFFFFFFF}, {0xFF00838F, 0xFFFFFFFF}};
+            {0xFF6A1B9A, 0xFFFFFFFF}, {0xFF2E4A3B, 0xFFFFE082}, {0xFFAD1457, 0xFFFFFFFF}, {0xFF00838F, 0xFFFFFFFF},
+            {0xFF1B5E20, 0xFFFFFFFF}, {0xFFFFFFFF, 0xFFC62828}, {0xFFBF360C, 0xFFFFF59D}, {0xFF33691E, 0xFFFFD54F},
+            {0xFF558B2F, 0xFFFFFFFF}, {0xFF212121, 0xFFFFD54F}, {0xFFE65100, 0xFFFFFFFF}, {0xFF37474F, 0xFFFFFFFF},
+            {0xFF0D47A1, 0xFFFFFFFF}, {0xFF01579B, 0xFFFFFFFF}, {0xFF8D2B0B, 0xFFFFE0B2}, {0xFFF8BBD0, 0xFF880E4F},
+            {0xFF455A64, 0xFFFFCC80}, {0xFF283593, 0xFFFFFFFF}, {0xFFFCE4EC, 0xFFAD1457}, {0xFF3E2723, 0xFFFFCC80}};
     private final Random rnd = new Random(3);
 
     public void init() {
@@ -202,11 +208,11 @@ public final class Textures {
 
     /** 2 x 8 grid of shop fronts, each 256x64 (sign band + shop window). */
     private Bitmap shopAtlas() {
-        Bitmap b = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888);
+        Bitmap b = Bitmap.createBitmap(512, 1024, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         int[] colors = {0xFFC62828, 0xFF2E7D32, 0xFF1565C0, 0xFFEF6C00, 0xFF6A1B9A, 0xFF00838F, 0xFF4E342E, 0xFFAD1457};
-        for (int i = 0; i < 16; i++) {
+        for (int i = 0; i < SHOPS.length; i++) {
             int x = (i % 2) * 256, y = (i / 2) * 64;
             int col = SHOP_COLORS[i][0];
             p.setColor(0xFFE0DCD2);
@@ -304,7 +310,7 @@ public final class Textures {
     }
 
     public static float[] shopUV(int i) {
-        float u = (i % 2) * 0.5f, v = (i / 2) * 0.125f;
-        return new float[]{u + 0.002f, v + 0.002f, u + 0.498f, v + 0.123f};
+        float u = (i % 2) * 0.5f, v = (i / 2) * 0.0625f;
+        return new float[]{u + 0.002f, v + 0.001f, u + 0.498f, v + 0.0615f};
     }
 }

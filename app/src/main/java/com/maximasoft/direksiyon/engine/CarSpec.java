@@ -1,9 +1,10 @@
 package com.maximasoft.direksiyon.engine;
 
-/** Vehicle types. The first five can be chosen by the learner. */
+/** Vehicle types. {@link #PLAYABLE_IDS} lists the cars the learner can choose. */
 public final class CarSpec {
     public static final int HATCH = 0, SEDAN = 1, SUV = 2, VAN = 3, EV = 4,
-            TAXI = 5, MINIBUS = 6, BUS = 7, TRUCK = 8, AMBULANCE = 9, TOW = 10;
+            TAXI = 5, MINIBUS = 6, BUS = 7, TRUCK = 8, AMBULANCE = 9, TOW = 10,
+            CITY = 11, WAGON = 12, CROSSOVER = 13, COUPE = 14;
 
     public final int id;
     public final String name, desc;
@@ -37,6 +38,10 @@ public final class CarSpec {
             new CarSpec(TRUCK, "Kamyonet", "", 6.5f, 2.1f, 2.6f, 1.5f, 110, false, null),
             new CarSpec(AMBULANCE, "Ambulans", "", 5.6f, 2.0f, 2.5f, 2.6f, 150, false, new float[]{0.97f, 0.97f, 0.97f}),
             new CarSpec(TOW, "Çekici", "", 7.2f, 2.3f, 2.7f, 1.6f, 110, false, new float[]{0.98f, 0.72f, 0.06f}),
+            new CarSpec(CITY, "Şehir Otomobili", "Küçük ve hafif. Dar sokaklarda ve parkta çok rahat, ilk sürüş için ideal.", 3.70f, 1.68f, 1.50f, 2.4f, 165, true, null),
+            new CarSpec(WAGON, "Station Wagon", "Uzun tavanlı, geniş bagajlı aile otomobili. Geri manevrada boyuna dikkat.", 4.65f, 1.80f, 1.50f, 2.6f, 190, true, null),
+            new CarSpec(CROSSOVER, "Crossover", "Hatchback ile SUV arası; biraz yüksek oturuş, şehirde pratik.", 4.25f, 1.80f, 1.58f, 2.6f, 185, false, null),
+            new CarSpec(COUPE, "Spor Coupe", "Alçak ve güçlü iki kapılı otomobil. Gaza hassas, hız sınırlarına dikkat!", 4.50f, 1.84f, 1.36f, 3.6f, 240, true, null),
     };
 
     static final String[][] EN = {
@@ -44,13 +49,24 @@ public final class CarSpec {
             {"Saloon", "Türkiye's best-selling body style. Long boot, balanced handling."},
             {"SUV", "High seating and a wide view. It is heavy, so braking distances are a little longer."},
             {"Light Van (class B)", "The box-shaped favourite of families and tradespeople. Long and tall, take care in turns."},
-            {"Electric Car", "Silent with strong acceleration. Automatic, the engine never stalls."}};
+            {"Electric Car", "Silent with strong acceleration. Automatic, the engine never stalls."},
+            {"Taxi", ""}, {"Minibus", ""}, {"Bus", ""}, {"Pickup", ""}, {"Ambulance", ""}, {"Tow truck", ""},
+            {"City Car", "Small and light. Very easy in narrow streets and parking, ideal for a first drive."},
+            {"Estate (Wagon)", "Long-roof family car with a big boot. Mind its length when reversing."},
+            {"Crossover", "Between a hatchback and an SUV; slightly raised seating, practical in town."},
+            {"Sports Coupé", "Low, powerful two-door car. Sensitive throttle, watch the speed limits!"}};
     static final String[] COLOR_EN = {"Red", "White", "Navy", "Black", "Silver", "Green", "Orange", "Purple"};
 
     public String name() { return T.en && id < EN.length ? EN[id][0] : name; }
     public String desc() { return T.en && id < EN.length ? EN[id][1] : desc; }
 
-    public static final int PLAYABLE = 5;
+    /** Cars the learner can choose, in menu order (no commercial vehicles). */
+    public static final int[] PLAYABLE_IDS = {HATCH, CITY, SEDAN, WAGON, CROSSOVER, SUV, EV, COUPE};
+
+    public static boolean playable(int id) {
+        for (int p : PLAYABLE_IDS) if (p == id) return true;
+        return false;
+    }
 
     public static final float[][] PLAYER_COLORS = {
             {0.85f, 0.1f, 0.12f}, {0.95f, 0.95f, 0.96f}, {0.1f, 0.25f, 0.6f}, {0.12f, 0.12f, 0.13f},

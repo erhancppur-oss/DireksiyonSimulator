@@ -40,6 +40,19 @@ public class SettingsActivity extends Screen {
     private void build() {
         if (builtEn != T.en) { recreate(); return; }
         list.removeAllViews();
+        section(T.t("Araç", "Vehicle"));
+        {
+            LinearLayout row = Ui.hbox(this);
+            row.setBackground(Ui.round(Ui.CARD, Ui.dp(this, 12)));
+            row.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+            LinearLayout col = Ui.vbox(this);
+            col.addView(Ui.text(this, T.t("Araç seçimi", "Choose your car"), 15, Ui.TEXT, false));
+            col.addView(Ui.text(this, T.t("Model, renk ve şanzıman (manuel / otomatik)", "Model, colour and gearbox (manual / automatic)"), 12, Ui.SUB, false));
+            row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            row.addView(Ui.button(this, "🚗 " + com.maximasoft.direksiyon.engine.CarSpec.ALL[Prefs.car()].name() + "  ›", Ui.BLUE,
+                    v -> startActivity(new Intent(this, VehicleActivity.class))), new LinearLayout.LayoutParams(Ui.dp(this, 250), Ui.dp(this, 42)));
+            list.addView(row, margins());
+        }
         section(T.t("Dil", "Language"));
         cycle(T.t("Menü ve altyazı dili", "Menu & subtitle language"),
                 new String[]{T.t("Telefon dili", "Phone language"), "Türkçe", "English"}, Prefs::uiLang, Prefs::setUiLang,
@@ -207,6 +220,12 @@ public class SettingsActivity extends Screen {
         tester.say(tester.greeting(tester.pick("Yaya geçitleri", "Pedestrian crossings"), false) + " "
                 + tester.errorText(com.maximasoft.direksiyon.engine.Rule.TURN_NO_SIGNAL, "", "")
                 + " " + tester.praiseText(tester.pick("DUR levhasında tam durdunuz.", "You came to a full stop at the STOP sign.")), true);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (list != null && list.getChildCount() > 0) build();
     }
 
     @Override

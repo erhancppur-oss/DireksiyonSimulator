@@ -223,7 +223,7 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
                 float x = p.x + hx * 0.1f + lefx * 0.36f, y = p.y + hy * 0.1f + lefy * 0.36f;
                 float eye = 1.2f + (CarSpec.ALL[p.model].height - 1.47f) * 0.75f;
                 camPos[0] = x; camPos[1] = eye; camPos[2] = -y;
-                camLook[0] = x + hx * 20; camLook[1] = 0.9f; camLook[2] = -(y + hy * 20);
+                camLook[0] = x + hx * 20; camLook[1] = eye - 2.3f; camLook[2] = -(y + hy * 20);
                 camInit = false;
                 saveCam();
                 return;
@@ -400,7 +400,7 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         while (d < -Math.PI) d += 2 * Math.PI;
         prevHeading = hd;
         float yawRate = d / Math.max(0.001f, lastDt);
-        float target = Math.max(-420, Math.min(420, (float) Math.toDegrees(yawRate) * 9f + p.lat * -40f));
+        float target = Math.max(-420, Math.min(420, (float) Math.toDegrees(yawRate) * 9f + (p.latTarget - p.lat) * -55f));
         if (Math.abs(p.v) < 0.3f) target = wheelDeg;
         wheelDeg += (target - wheelDeg) * Math.min(1, lastDt * 6);
         Matrix.setIdentityM(model, 0);
@@ -409,7 +409,7 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform3f(gl.uTint, p.color[0], p.color[1], p.color[2]);
         GLES20.glUniform1f(gl.uSpec, 0.5f);
         draw(interior, model, 0f);
-        GLES20.glUniform1f(gl.uSpec, 0.1f);
+        GLES20.glUniform1f(gl.uSpec, 0.6f);
         GLES20.glUniform3f(gl.uTint, 1, 1, 1);
         float[] wm = new float[16];
         System.arraycopy(model, 0, wm, 0, 16);
@@ -422,9 +422,10 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         stalkDeg += (stalkTarget - stalkDeg) * Math.min(1, lastDt * 14);
         float[] sm = new float[16];
         System.arraycopy(model, 0, sm, 0, 16);
-        Matrix.translateM(sm, 0, Interior.WHEEL_X + 0.05f, Interior.WHEEL_Y - 0.035f, Interior.WHEEL_Z + 0.1f);
+        Matrix.translateM(sm, 0, Interior.WHEEL_X + 0.045f, Interior.WHEEL_Y - 0.05f, Interior.WHEEL_Z + 0.07f);
         Matrix.rotateM(sm, 0, Interior.WHEEL_TILT, 1, 0, 0);
         Matrix.rotateM(sm, 0, stalkDeg, 0, 0, 1);
+        Matrix.scaleM(sm, 0, 1.35f, 1.3f, 1.3f);
         draw(stalkMesh, sm, 0f);
         GLES20.glUniform1f(gl.uSpec, 0f);
     }

@@ -52,8 +52,11 @@ public final class Traffic {
         int model;
         if (forceModel >= 0) model = forceModel;
         else if (lane.seg.avenue && r < 8) model = CarSpec.BUS;
-        else if (r < 30) model = CarSpec.HATCH;
-        else if (r < 52) model = CarSpec.SEDAN;
+        else if (r < 20) model = CarSpec.HATCH;
+        else if (r < 28) model = CarSpec.CITY;
+        else if (r < 44) model = CarSpec.SEDAN;
+        else if (r < 50) model = CarSpec.WAGON;
+        else if (r < 58) model = CarSpec.CROSSOVER;
         else if (r < 66) model = CarSpec.SUV;
         else if (r < 78) model = CarSpec.TAXI;
         else if (r < 88) model = CarSpec.VAN;

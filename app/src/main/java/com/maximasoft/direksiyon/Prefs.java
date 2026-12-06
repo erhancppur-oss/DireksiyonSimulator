@@ -45,14 +45,14 @@ public final class Prefs {
     private static void pi(String k, int v) { sp.edit().putInt(k, v).apply(); }
 
     // ---- vehicle ----
-    public static int car() { return i("car", CarSpec.HATCH); }
+    public static int car() { int c = i("car", CarSpec.HATCH); return CarSpec.playable(c) ? c : CarSpec.HATCH; }
     public static void setCar(int v) { pi("car", v); }
     public static int color() { return i("color", 0); }
     public static void setColor(int v) { pi("color", v); }
     public static boolean manual() { return b("manual", false); }
     public static void setManual(boolean v) { pb("manual", v); }
     /** SUV and EV and the last four colours are unlocked with a rewarded ad. */
-    public static boolean carUnlocked(int car) { return car == CarSpec.HATCH || car == CarSpec.SEDAN || car == CarSpec.VAN || b("car_un_" + car, false); }
+    public static boolean carUnlocked(int car) { return car == CarSpec.HATCH || car == CarSpec.SEDAN || car == CarSpec.CITY || car == CarSpec.WAGON || b("car_un_" + car, false); }
     public static void unlockCar(int car) { pb("car_un_" + car, true); }
     public static boolean colorUnlocked(int c) { return c < 4 || b("col_un", false); }
     public static void unlockColors() { pb("col_un", true); }

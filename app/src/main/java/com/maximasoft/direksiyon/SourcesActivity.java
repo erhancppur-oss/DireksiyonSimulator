@@ -34,6 +34,8 @@ public class SourcesActivity extends Screen {
                 + "The Official Gazette and mevzuat.gov.tr are the binding sources (in Turkish)."), 14, 0xFFFFE082, false);
         warn.setPadding(0, 0, 0, Ui.dp(this, 8));
         list.addView(warn);
+        list.addView(Ui.button(this, T.t("ℹ️  Hakkında ve sürüm bilgisi", "ℹ️  About and version"), Ui.CARD2,
+                v -> startActivity(new Intent(this, AboutActivity.class))), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 46)));
         for (String[] s : SOURCES) {
             LinearLayout card = Ui.vbox(this);
             card.setBackground(Ui.round(Ui.CARD, Ui.dp(this, 12)));

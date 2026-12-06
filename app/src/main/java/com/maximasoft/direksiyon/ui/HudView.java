@@ -138,7 +138,7 @@ public final class HudView extends View {
         int[] row = {B_MIRROR, B_HORN};
         for (int i = 0; i < row.length; i++) set(row[i], x0 + i * (bw + gap), h - u * 12.5f, x0 + i * (bw + gap) + bw, h - u * 3);
         // indicator stalk next to the steering buttons: push up = right, pull down = left
-        set(B_STALK, u * 49, h - u * 38, u * 63, h - u * 4);
+        set(B_STALK, u * 47, h - u * 38, u * 66, h - u * 4);
         int[] col = {B_BELT, B_ENGINE, B_HANDBRAKE, B_LOW, B_HIGH, B_HAZARD};
         for (int i = 0; i < col.length; i++) {
             int c = i % 2, r = i / 2;
@@ -719,52 +719,90 @@ public final class HudView extends View {
     }
 
     /** The indicator stalk: a lever pivoting on the left; up = right signal, down = left signal. */
+    /** Indicator stalk drawn like a real one: it comes out of the steering column (right) and points left. */
     private void stalk(Canvas c, Btn b, Player pl, boolean blink) {
         RectF r = b.r;
-        panel(c, r, b.down ? 0xC0263238 : 0xA0101418, u * 2);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(u * 0.25f);
-        p.setColor(0x33FFFFFF);
-        c.drawRoundRect(r, u * 2, u * 2, p);
-        float px = r.left + u * 2.6f, py = r.centerY();
-        // gate marks
-        float len = r.width() - u * 4.2f;
         int state = pl.signal;
-        float ang = state == Vehicle.SIG_RIGHT ? -32f : state == Vehicle.SIG_LEFT ? 32f : 0f;
-        if (stalkPointer >= 0 && !stalkActed) ang += Math.max(-14f, Math.min(14f, stalkDrag / u * 3f));
         boolean on = state == Vehicle.SIG_LEFT || state == Vehicle.SIG_RIGHT;
-        int green = on && blink ? 0xFF00E676 : 0xFF1B5E20;
-        text(c, "▲ " + T.t("SAĞ", "RIGHT"), r.centerX() + u * 0.6f, r.top + u * 3.4f, u * 2.1f, state == Vehicle.SIG_RIGHT ? green : 0xFFB0BEC5, Paint.Align.CENTER);
-        text(c, "▼ " + T.t("SOL", "LEFT"), r.centerX() + u * 0.6f, r.bottom - u * 1.6f, u * 2.1f, state == Vehicle.SIG_LEFT ? green : 0xFFB0BEC5, Paint.Align.CENTER);
-        // slot
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(u * 0.8f);
-        p.setColor(0x55FFFFFF);
-        for (float a : new float[]{-32f, 0f, 32f}) {
-            double rad = Math.toRadians(a);
-            float ex = px + (float) Math.cos(rad) * (len + u * 0.8f), ey = py + (float) Math.sin(rad) * (len + u * 0.8f);
-            c.drawPoint(ex, ey, p);
+        int green = on && blink ? 0xFF00E676 : 0xFF2E7D32;
+        // faint touch area
+        panel(c, r, b.down ? 0x40FFFFFF : 0x22000000, u * 2);
+        if (renderer.camMode == GameRenderer.CAM_COCKPIT) {
+            // in the cockpit the real 3D stalk behind the wheel is the lever; show only the directions
+            Icons.draw(c, Icons.SIGNAL_R, r.centerX(), r.top + u * 3.4f, u * 3.2f, state == Vehicle.SIG_RIGHT ? green : 0x99B0BEC5);
+            Icons.draw(c, Icons.SIGNAL_L, r.centerX(), r.bottom - u * 3.4f, u * 3.2f, state == Vehicle.SIG_LEFT ? green : 0x99B0BEC5);
+            text(c, T.t("▲ SAĞ", "▲ RIGHT"), r.centerX(), r.top + u * 8f, u * 1.7f, 0xAAFFFFFF, Paint.Align.CENTER);
+            text(c, T.t("▼ SOL", "▼ LEFT"), r.centerX(), r.bottom - u * 7f, u * 1.7f, 0xAAFFFFFF, Paint.Align.CENTER);
+            return;
         }
-        // lever
+        // up = right signal, down = left signal (tip moves up / down)
+        float ang = state == Vehicle.SIG_RIGHT ? 20f : state == Vehicle.SIG_LEFT ? -20f : 0f;
+        if (stalkPointer >= 0 && !stalkActed) ang += Math.max(-12f, Math.min(12f, -stalkDrag / u * 3f));
+        float px = r.right - u * 1.6f, py = r.centerY();
+        float len = r.width() - u * 7.5f;
         double rad = Math.toRadians(ang);
-        float tx = px + (float) Math.cos(rad) * len, ty = py + (float) Math.sin(rad) * len;
-        p.setStrokeWidth(u * 2.2f);
-        p.setColor(0xFF2B3036);
-        c.drawLine(px, py, tx, ty, p);
-        p.setStrokeWidth(u * 1.2f);
-        p.setColor(0xFF4A525C);
-        c.drawLine(px, py - u * 0.3f, tx, ty - u * 0.3f, p);
-        p.setStrokeCap(Paint.Cap.BUTT);
+        float dx = -(float) Math.cos(rad), dy = -(float) Math.sin(rad);
+        float nx = -dy, ny = dx;   // normal
+        // detent marks
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF15181C);
-        c.drawCircle(px, py, u * 2f, p);
-        p.setColor(0xFF2C3238);
-        c.drawCircle(tx, ty, u * 2.3f, p);
-        // arrow on the knob
-        int ic = on ? green : 0xFFECEFF1;
-        Icons.draw(c, state == Vehicle.SIG_LEFT ? Icons.SIGNAL_L : Icons.SIGNAL_R, tx, ty, u * 3f, state == Vehicle.SIG_NONE || state == Vehicle.SIG_HAZARD ? 0xFF78909C : ic);
+        for (float a : new float[]{-20f, 0f, 20f}) {
+            double ra = Math.toRadians(a);
+            float ex = px - (float) Math.cos(ra) * (len + u * 3.4f), ey = py - (float) Math.sin(ra) * (len + u * 3.4f);
+            p.setColor(a == ang ? 0xCCFFFFFF : 0x44FFFFFF);
+            c.drawCircle(ex, ey, u * 0.45f, p);
+        }
+        // shaft: tapered tube with a highlight
+        float tx = px + dx * len, ty = py + dy * len;
+        android.graphics.Path sh = new android.graphics.Path();
+        float w0 = u * 1.3f, w1 = u * 1.8f;
+        sh.moveTo(px + nx * w0, py + ny * w0);
+        sh.lineTo(tx + nx * w1, ty + ny * w1);
+        sh.lineTo(tx - nx * w1, ty - ny * w1);
+        sh.lineTo(px - nx * w0, py - ny * w0);
+        sh.close();
+        p.setShader(new android.graphics.LinearGradient(px + nx * w1, py + ny * w1, px - nx * w1, py - ny * w1,
+                new int[]{0xFF5B636E, 0xFF22262B, 0xFF0E1013}, null, android.graphics.Shader.TileMode.CLAMP));
+        c.drawPath(sh, p);
+        // grip: thicker end with rotary light-switch rings (like a real stalk)
+        float gl = u * 5.5f, gw = u * 2.5f;
+        float gx = tx + dx * gl, gy = ty + dy * gl;
+        android.graphics.Path gp = new android.graphics.Path();
+        gp.moveTo(tx + nx * gw, ty + ny * gw);
+        gp.lineTo(gx + nx * gw, gy + ny * gw);
+        gp.lineTo(gx - nx * gw, gy - ny * gw);
+        gp.lineTo(tx - nx * gw, ty - ny * gw);
+        gp.close();
+        p.setShader(new android.graphics.LinearGradient(tx + nx * gw, ty + ny * gw, tx - nx * gw, ty - ny * gw,
+                new int[]{0xFF6B7480, 0xFF2A2F35, 0xFF111316}, null, android.graphics.Shader.TileMode.CLAMP));
+        c.drawPath(gp, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(u * 0.35f);
+        for (int k = 1; k <= 3; k++) {
+            float f = k / 4f * gl;
+            float cx = tx + dx * f, cy = ty + dy * f;
+            p.setColor(k == 2 ? 0xFF9AA3AD : 0xFF3C434B);
+            c.drawLine(cx + nx * gw, cy + ny * gw, cx - nx * gw, cy - ny * gw, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFF1A1D21);
+        c.drawCircle(gx, gy, gw, p);
+        p.setColor(0xFF3E454E);
+        c.drawCircle(gx - u * 0.25f, gy - u * 0.35f, gw * 0.55f, p);
+        // white symbols on the grip
+        p.setColor(0xFFE0E0E0);
+        c.drawCircle(tx + dx * gl * 0.62f + nx * gw * 0.55f, ty + dy * gl * 0.62f + ny * gw * 0.55f, u * 0.22f, p);
+        // column shroud where the stalk enters
+        RectF col = new RectF(px - u * 1.2f, py - u * 3.2f, r.right + u * 0.6f, py + u * 3.2f);
+        p.setShader(new android.graphics.LinearGradient(col.left, 0, col.right, 0, 0xFF2A2E33, 0xFF0C0D0F, android.graphics.Shader.TileMode.CLAMP));
+        c.drawRoundRect(col, u * 1.2f, u * 1.2f, p);
+        p.setShader(null);
+        // direction arrows above / below
+        Icons.draw(c, Icons.SIGNAL_R, r.centerX() - u * 0.5f, r.top + u * 3.4f, u * 3.2f, state == Vehicle.SIG_RIGHT ? green : 0x99B0BEC5);
+        Icons.draw(c, Icons.SIGNAL_L, r.centerX() - u * 0.5f, r.bottom - u * 3.4f, u * 3.2f, state == Vehicle.SIG_LEFT ? green : 0x99B0BEC5);
+        text(c, T.t("SİNYAL", "SIGNAL"), r.centerX() - u * 0.5f, r.centerY() + u * 5.6f, u * 1.6f, 0x88FFFFFF, Paint.Align.CENTER);
     }
+
 
     /** Cinematic letterbox and caption during the tow truck / ambulance scene. */
     private void incidentOverlay(Canvas c, int w, int h, Incident inc, long now) {

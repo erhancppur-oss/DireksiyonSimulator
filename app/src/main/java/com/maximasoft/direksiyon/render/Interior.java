@@ -7,7 +7,7 @@ import com.maximasoft.direksiyon.engine.CarSpec;
  * Local frame as the car models: +Z forward, +Y up, +X = left side (driver side).
  */
 public final class Interior {
-    public static final float WHEEL_X = 0.36f, WHEEL_Y = 0.9f, WHEEL_Z = 0.56f, WHEEL_TILT = -22f;
+    public static final float WHEEL_X = 0.36f, WHEEL_Y = 0.95f, WHEEL_Z = 0.66f, WHEEL_TILT = -22f;
     static final float[] PLASTIC = {0.11f, 0.115f, 0.125f};
     static final float[] PLASTIC2 = {0.17f, 0.175f, 0.185f};
     static final float[] TRIMC = {0.45f, 0.47f, 0.5f};
@@ -99,51 +99,102 @@ public final class Interior {
         return m;
     }
 
-    /** Steering wheel centred at the origin, facing -Z (the driver). */
+    /** Steering wheel centred at the origin, facing -Z (the driver): leather rim, 3 spokes, airbag hub, controls. */
     public static MeshBuilder wheel() {
         MeshBuilder m = new MeshBuilder();
         Models.white(m);
-        float R = 0.175f, r = 0.019f;
-        int seg = 28, tube = 6;
-        m.color(0.07f, 0.07f, 0.08f);
+        float R = 0.185f, r = 0.024f;
+        int seg = 40, tube = 8;
         for (int i = 0; i < seg; i++) {
             double a0 = 2 * Math.PI * i / seg, a1 = 2 * Math.PI * (i + 1) / seg;
+            double mid = Math.toDegrees((a0 + a1) / 2);
+            boolean top = Math.abs(mid - 90) < 3.5;                       // 12 o'clock marker
+            boolean grip = Math.abs(mid - 20) < 22 || Math.abs(mid - 160) < 22;   // thumb grips at 9 and 3
             for (int j = 0; j < tube; j++) {
                 double b0 = 2 * Math.PI * j / tube, b1 = 2 * Math.PI * (j + 1) / tube;
-                float[] p00 = torus(a0, b0, R, r), p10 = torus(a1, b0, R, r), p11 = torus(a1, b1, R, r), p01 = torus(a0, b1, R, r);
+                float rr = grip ? r * 1.15f : r;
+                float[] p00 = torus(a0, b0, R, rr), p10 = torus(a1, b0, R, rr), p11 = torus(a1, b1, R, rr), p01 = torus(a0, b1, R, rr);
+                if (top) m.color(0.75f, 0.12f, 0.1f);
+                else if (grip) m.color(0.17f, 0.16f, 0.15f);
+                else m.color(0.12f, 0.12f, 0.13f);
                 m.quad(p00[0], p00[1], p00[2], p10[0], p10[1], p10[2], p11[0], p11[1], p11[2], p01[0], p01[1], p01[2], 0, 0, 1, 1);
             }
         }
-        // spokes (3) and hub with airbag cover
+        // stitching line on the inside of the rim
+        m.color(0.35f, 0.35f, 0.37f);
+        for (int i = 0; i < seg; i += 2) {
+            double a = 2 * Math.PI * i / seg;
+            float x = (float) Math.cos(a) * (R - r * 0.9f), y = (float) Math.sin(a) * (R - r * 0.9f);
+            m.box(x, y - 0.002f, -0.006f, 0.006f, 0.004f, 0.004f, false);
+        }
+        // spokes: two horizontal ones with a slight droop and a double lower spoke
         m.color(0.12f, 0.12f, 0.13f);
-        m.box(0.1f, -0.015f, 0, 0.17f, 0.035f, 0.025f, false);
-        m.box(-0.1f, -0.015f, 0, 0.17f, 0.035f, 0.025f, false);
-        m.box(0, -0.15f, 0, 0.04f, 0.12f, 0.025f, false);
-        m.color(0.09f, 0.09f, 0.1f);
-        m.box(0, -0.05f, -0.01f, 0.12f, 0.1f, 0.05f, false);
-        m.color(0.6f, 0.62f, 0.66f);
-        m.box(0, -0.005f, -0.037f, 0.035f, 0.02f, 0.005f, false);
-        // red top marker (helps learners see the wheel turn)
-        m.color(0.8f, 0.1f, 0.1f);
-        m.box(0, R - 0.008f, -0.012f, 0.018f, 0.016f, 0.03f, false);
-        // column
+        for (int side = -1; side <= 1; side += 2) {
+            for (int k = 0; k < 6; k++) {
+                float x = side * (0.065f + k * 0.019f), y = -0.012f - k * 0.004f;
+                m.box(x, y - 0.024f, 0.004f, 0.022f, 0.05f, 0.03f, false);
+            }
+            // spoke controls (audio / cruise) and silver trim
+            m.color(0.2f, 0.2f, 0.22f);
+            m.box(side * 0.1f, -0.03f, -0.014f, 0.045f, 0.03f, 0.006f, false);
+            m.color(0.55f, 0.57f, 0.6f);
+            m.box(side * 0.1f, -0.018f, -0.018f, 0.012f, 0.008f, 0.004f, false);
+            m.box(side * 0.088f, -0.018f, -0.018f, 0.006f, 0.006f, 0.004f, false);
+            m.box(side * 0.112f, -0.018f, -0.018f, 0.006f, 0.006f, 0.004f, false);
+            m.color(0.6f, 0.62f, 0.66f);
+            m.box(side * 0.1f, -0.046f, -0.012f, 0.06f, 0.003f, 0.004f, false);
+            m.color(0.12f, 0.12f, 0.13f);
+            m.box(side * 0.028f, -0.16f, 0.004f, 0.028f, 0.11f, 0.028f, false);
+        }
+        // hub with airbag cover (octagonal) and a silver emblem
+        m.color(0.08f, 0.08f, 0.09f);
+        disc(m, 0, -0.03f, -0.03f, 0.075f, 8);
+        m.box(0, -0.1f, -0.005f, 0.13f, 0.14f, 0.05f, false);
+        m.color(0.11f, 0.11f, 0.12f);
+        disc(m, 0, -0.03f, -0.032f, 0.062f, 8);
+        m.color(0.72f, 0.74f, 0.78f);
+        disc(m, 0, -0.025f, -0.034f, 0.018f, 12);
+        m.color(0.11f, 0.11f, 0.12f);
+        disc(m, 0, -0.025f, -0.035f, 0.012f, 12);
+        // column shroud
         m.color(0.1f, 0.1f, 0.11f);
-        m.box(0, -0.03f, 0.12f, 0.07f, 0.06f, 0.2f, false);
+        m.box(0, -0.075f, 0.1f, 0.09f, 0.08f, 0.24f, false);
         return m;
     }
 
-    /** Indicator stalk sticking out to the left (+X) of the steering column; origin at the pivot. */
+    /** Flat disc in the XY plane facing -Z. */
+    private static void disc(MeshBuilder m, float cx, float cy, float z, float r, int seg) {
+        for (int i = 0; i < seg; i++) {
+            double a0 = 2 * Math.PI * i / seg + Math.PI / seg, a1 = 2 * Math.PI * (i + 1) / seg + Math.PI / seg;
+            m.tri(cx, cy, z, cx + (float) Math.cos(a1) * r, cy + (float) Math.sin(a1) * r, z, cx + (float) Math.cos(a0) * r, cy + (float) Math.sin(a0) * r, z,
+                    0, 0, 0, 0, 0, 0);
+        }
+    }
+
+    /** Indicator stalk sticking out to the left (+X) of the steering column like a real car; origin at the pivot. */
     public static MeshBuilder stalk() {
         MeshBuilder m = new MeshBuilder();
         Models.white(m);
-        m.color(0.08f, 0.08f, 0.09f);
-        m.box(0.02f, -0.012f, 0, 0.05f, 0.03f, 0.035f, false);
+        // pivot housing on the column
+        m.color(0.07f, 0.07f, 0.08f);
+        m.box(0.01f, -0.022f, 0, 0.05f, 0.044f, 0.05f, false);
+        // shaft (round, slightly tapered)
+        m.color(0.1f, 0.1f, 0.11f);
+        m.wheel(0.07f, 0, 0, 0.011f, 0.09f, 10);
+        m.wheel(0.14f, 0, 0, 0.013f, 0.06f, 10);
+        // grip with the rotary light switch: dark, silver ring, dark, end cap
         m.color(0.13f, 0.13f, 0.14f);
-        m.box(0.1f, -0.008f, 0, 0.15f, 0.018f, 0.02f, false);
-        m.color(0.2f, 0.2f, 0.22f);
-        m.box(0.18f, -0.011f, 0, 0.035f, 0.024f, 0.026f, false);
+        m.wheel(0.19f, 0, 0, 0.017f, 0.04f, 12);
         m.color(0.55f, 0.57f, 0.6f);
-        m.box(0.155f, 0.002f, -0.011f, 0.02f, 0.004f, 0.004f, false);
+        m.wheel(0.212f, 0, 0, 0.0175f, 0.006f, 12);
+        m.color(0.16f, 0.16f, 0.17f);
+        m.wheel(0.232f, 0, 0, 0.018f, 0.034f, 12);
+        m.color(0.09f, 0.09f, 0.1f);
+        m.wheel(0.252f, 0, 0, 0.014f, 0.008f, 12);
+        // white light-symbol marks on the switch
+        m.color(0.9f, 0.9f, 0.9f);
+        m.box(0.228f, 0.016f, -0.004f, 0.004f, 0.003f, 0.004f, false);
+        m.box(0.238f, 0.016f, -0.004f, 0.004f, 0.003f, 0.004f, false);
         return m;
     }
 

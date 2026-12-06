@@ -15,7 +15,7 @@ public final class ShowroomRenderer implements GLSurfaceView.Renderer {
     public volatile float[] color = CarSpec.PLAYER_COLORS[0];
     private final Gl gl = new Gl();
     private final Textures tex = new Textures();
-    private final Mesh[] cars = new Mesh[CarSpec.PLAYABLE];
+    private final Mesh[] cars = new Mesh[CarSpec.ALL.length];
     private Mesh floor, shadow;
     private final float[] proj = new float[16], view = new float[16], vp = new float[16], m = new float[16], mvp = new float[16];
     private float angle;
@@ -26,7 +26,7 @@ public final class ShowroomRenderer implements GLSurfaceView.Renderer {
     public void onSurfaceCreated(GL10 g, EGLConfig c) {
         gl.init();
         tex.init();
-        for (int i = 0; i < cars.length; i++) cars[i] = Mesh.of(Models.car(i), tex.signs);
+        for (int i : CarSpec.PLAYABLE_IDS) cars[i] = Mesh.of(Models.car(i), tex.signs);
         MeshBuilder f = new MeshBuilder();
         Models.white(f);
         int seg = 48;

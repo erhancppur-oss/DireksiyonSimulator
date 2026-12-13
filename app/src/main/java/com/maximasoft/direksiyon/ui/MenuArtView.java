@@ -15,6 +15,8 @@ import com.maximasoft.direksiyon.render.SignArt;
 public final class MenuArtView extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float t;
+    /** Draw the A2 motorcycle (rear view, rider with helmet) and course cones instead of the car. */
+    public boolean moto;
 
     public MenuArtView(Context c) { super(c); }
 
@@ -93,8 +95,9 @@ public final class MenuArtView extends View {
             p.setColor(k == phase ? on[k] : 0xFF33363A);
             c.drawCircle(w * 0.135f, h * (0.215f + k * 0.06f), w * 0.022f, p);
         }
+        if (moto) { motorcycle(c, w, h); postInvalidateOnAnimation(); return; }
         // learner car (rear view) with the "L" plate (DİREKSİYON EĞİTİM)
-        float cx = w * 0.5f, cy = h * 0.8f, cw = w * 0.26f;
+        float cx = w * 0.72f, cy = h * 0.8f, cw = w * 0.3f;
         p.setColor(0x55000000);
         c.drawOval(new RectF(cx - cw * 0.55f, cy + cw * 0.2f, cx + cw * 0.55f, cy + cw * 0.32f), p);
         p.setColor(0xFFD32F2F);
@@ -128,5 +131,82 @@ public final class MenuArtView extends View {
         p.setTextSize(cw * 0.06f);
         c.drawText("SÜRÜCÜ KURSU", cx, cy - cw * 0.5f, p);
         postInvalidateOnAnimation();
+    }
+
+    private void cone(Canvas c, float x, float y, float s) {
+        p.setColor(0xFFFF6D00);
+        Path k = new Path();
+        k.moveTo(x - s * 0.35f, y);
+        k.lineTo(x - s * 0.08f, y - s);
+        k.lineTo(x + s * 0.08f, y - s);
+        k.lineTo(x + s * 0.35f, y);
+        k.close();
+        c.drawPath(k, p);
+        p.setColor(0xFFFFFFFF);
+        c.drawRect(x - s * 0.22f, y - s * 0.55f, x + s * 0.22f, y - s * 0.4f, p);
+        p.setColor(0xFF222222);
+        c.drawRect(x - s * 0.45f, y - s * 0.05f, x + s * 0.45f, y + s * 0.04f, p);
+    }
+
+    /** A2 bike from behind, gently leaning, with the rider in a white helmet. */
+    private void motorcycle(Canvas c, int w, int h) {
+        for (int i = 0; i < 5; i++) {
+            float a = 0.15f + i * 0.17f;
+            float y = h * 0.56f + h * 0.44f * a * a + h * 0.02f;
+            float x = w / 2f + (i % 2 == 0 ? 1 : -1) * w * 0.05f * (1 + a * 3);
+            cone(c, x, y, h * (0.02f + a * 0.06f));
+        }
+        float cx = w * 0.78f, cy = h * 0.9f, s = Math.min(h * 0.5f, w * 0.34f);
+        p.setColor(0x55000000);
+        c.drawOval(new RectF(cx - s * 0.22f, cy - s * 0.03f, cx + s * 0.22f, cy + s * 0.05f), p);
+        c.save();
+        c.rotate((float) Math.sin(t * 0.9f) * 6f, cx, cy);
+        // rear tyre, mudguard, plate, tail light
+        p.setColor(0xFF111214);
+        c.drawRoundRect(new RectF(cx - s * 0.07f, cy - s * 0.3f, cx + s * 0.07f, cy), s * 0.05f, s * 0.05f, p);
+        p.setColor(0xFFD32F2F);
+        c.drawRoundRect(new RectF(cx - s * 0.12f, cy - s * 0.48f, cx + s * 0.12f, cy - s * 0.32f), s * 0.04f, s * 0.04f, p);
+        p.setColor(0xFFFAFAFA);
+        c.drawRect(cx - s * 0.09f, cy - s * 0.33f, cx + s * 0.09f, cy - s * 0.24f, p);
+        p.setColor(0xFF1565C0);
+        c.drawRect(cx - s * 0.09f, cy - s * 0.33f, cx - s * 0.07f, cy - s * 0.24f, p);
+        p.setColor(0xFFFF1744);
+        c.drawRect(cx - s * 0.05f, cy - s * 0.47f, cx + s * 0.05f, cy - s * 0.43f, p);
+        p.setColor(0xFFFFA000);
+        c.drawCircle(cx - s * 0.15f, cy - s * 0.42f, s * 0.018f, p);
+        c.drawCircle(cx + s * 0.15f, cy - s * 0.42f, s * 0.018f, p);
+        // exhaust
+        p.setColor(0xFF9EA4AA);
+        c.drawRoundRect(new RectF(cx + s * 0.1f, cy - s * 0.24f, cx + s * 0.17f, cy - s * 0.1f), s * 0.03f, s * 0.03f, p);
+        // rider: legs, jacket with a reflective stripe, arms to the bars, helmet
+        p.setColor(0xFF27324A);
+        c.drawRoundRect(new RectF(cx - s * 0.2f, cy - s * 0.52f, cx - s * 0.1f, cy - s * 0.2f), s * 0.04f, s * 0.04f, p);
+        c.drawRoundRect(new RectF(cx + s * 0.1f, cy - s * 0.52f, cx + s * 0.2f, cy - s * 0.2f), s * 0.04f, s * 0.04f, p);
+        p.setColor(0xFF15161A);
+        c.drawRoundRect(new RectF(cx - s * 0.22f, cy - s * 0.24f, cx - s * 0.1f, cy - s * 0.16f), s * 0.02f, s * 0.02f, p);
+        c.drawRoundRect(new RectF(cx + s * 0.1f, cy - s * 0.24f, cx + s * 0.22f, cy - s * 0.16f), s * 0.02f, s * 0.02f, p);
+        p.setColor(0xFF1E2126);
+        Path body = new Path();
+        body.moveTo(cx - s * 0.18f, cy - s * 0.5f);
+        body.lineTo(cx - s * 0.2f, cy - s * 0.86f);
+        body.quadTo(cx, cy - s * 0.94f, cx + s * 0.2f, cy - s * 0.86f);
+        body.lineTo(cx + s * 0.18f, cy - s * 0.5f);
+        body.close();
+        c.drawPath(body, p);
+        p.setColor(0xFFFF8F00);
+        c.drawRect(cx - s * 0.195f, cy - s * 0.7f, cx + s * 0.195f, cy - s * 0.66f, p);
+        p.setColor(0xFF1E2126);
+        c.drawRoundRect(new RectF(cx - s * 0.33f, cy - s * 0.84f, cx - s * 0.17f, cy - s * 0.76f), s * 0.04f, s * 0.04f, p);
+        c.drawRoundRect(new RectF(cx + s * 0.17f, cy - s * 0.84f, cx + s * 0.33f, cy - s * 0.76f), s * 0.04f, s * 0.04f, p);
+        p.setColor(0xFF2B2E33);
+        c.drawRect(cx - s * 0.42f, cy - s * 0.8f, cx + s * 0.42f, cy - s * 0.775f, p);
+        p.setColor(0xFF111214);
+        c.drawRoundRect(new RectF(cx - s * 0.48f, cy - s * 0.86f, cx - s * 0.38f, cy - s * 0.8f), s * 0.02f, s * 0.02f, p);
+        c.drawRoundRect(new RectF(cx + s * 0.38f, cy - s * 0.86f, cx + s * 0.48f, cy - s * 0.8f), s * 0.02f, s * 0.02f, p);
+        p.setColor(0xFFF4F5F7);
+        c.drawOval(new RectF(cx - s * 0.12f, cy - s * 1.12f, cx + s * 0.12f, cy - s * 0.86f), p);
+        p.setColor(0xFFD32F2F);
+        c.drawRect(cx - s * 0.015f, cy - s * 1.12f, cx + s * 0.015f, cy - s * 0.88f, p);
+        c.restore();
     }
 }

@@ -80,8 +80,13 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         MeshBuilder sd = sky(new float[]{0.32f, 0.52f, 0.86f}, new float[]{0.8f, 0.87f, 0.94f});
         clouds(sd);
         skyDay = Mesh.of(sd, tex.white);
-        interior = Mesh.of(Interior.build(CarSpec.ALL[world.player.model]), tex.signs);
-        wheelMesh = Mesh.of(Interior.wheel(), tex.signs);
+        if (world.player.moto) {
+            interior = Mesh.of(Interior.motoBody(), tex.signs);
+            wheelMesh = Mesh.of(Interior.motoBars(), tex.signs);
+        } else {
+            interior = Mesh.of(Interior.build(CarSpec.ALL[world.player.model]), tex.signs);
+            wheelMesh = Mesh.of(Interior.wheel(), tex.signs);
+        }
         stalkMesh = Mesh.of(Interior.stalk(), tex.signs);
         skyNight = Mesh.of(sky(new float[]{0.01f, 0.02f, 0.07f}, new float[]{0.09f, 0.11f, 0.2f}), tex.white);
         lampMesh = Mesh.dynamic(tex.signs);
@@ -104,8 +109,31 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
     private float incHx, incHy;
     private float wheelDeg, prevHeading;
     private boolean headingInit;
+    /** Motorcycle: lean (roll, degrees, + = leaning right) and handlebar angle. */
+    public volatile float leanDeg;
+    private float barDeg, prevHd2;
+    private boolean hd2Init;
+    private final float[] camUp = {0, 1, 0};
 
-    private static void clouds(MeshBuilder m) {
+    private void updateLean(Player p, float dt) {
+        float hd = (float) Math.atan2(p.hx, p.hy);     // clockwise from north: + = turning right
+        if (!hd2Init) { prevHd2 = hd; hd2Init = true; }
+        float d = hd - prevHd2;
+        while (d > Math.PI) d -= 2 * Math.PI;
+        while (d < -Math.PI) d += 2 * Math.PI;
+        prevHd2 = hd;
+        float yawRate = d / Math.max(0.001f, dt);
+        float v = Math.abs(p.v);
+        float target = (float) Math.toDegrees(Math.atan(v * yawRate / 9.81f));
+        target = Math.max(-38, Math.min(38, target));
+        if (v < 1f) target *= v;
+        leanDeg += (target - leanDeg) * Math.min(1, dt * 4);
+        float bar = v > 0.5f ? (float) Math.toDegrees(Math.atan(1.36f * yawRate / Math.max(v, 2f))) * 1.5f : barDeg;
+        bar = Math.max(-28, Math.min(28, bar));
+        barDeg += (bar - barDeg) * Math.min(1, dt * 5);
+    }
+
+    static void clouds(MeshBuilder m) {
         java.util.Random r = new java.util.Random(5);
         for (int i = 0; i < 26; i++) {
             double a = r.nextDouble() * Math.PI * 2;
@@ -125,7 +153,7 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         m.sphere(-500, 700, 420, 38, 38, 38, 10, 6);
     }
 
-    private static MeshBuilder sky(float[] top, float[] horizon) {
+    static MeshBuilder sky(float[] top, float[] horizon) {
         MeshBuilder m = new MeshBuilder();
         int seg = 24, rings = 8;
         float R = 1400;
@@ -177,9 +205,11 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         Player p = world.player;
         Incident inc = world.incident;
         boolean cockpit = camMode == CAM_COCKPIT && inc == null;
+        if (p.moto && !paused) updateLean(p, dt);
+        camUp[0] = 0; camUp[1] = 1; camUp[2] = 0;
         if (inc != null) incidentCamera(inc, p, dt); else { incCam = false; updateCamera(p, dt); }
-        Matrix.perspectiveM(proj, 0, cockpit ? 60 : 58, width / (float) height, cockpit ? 0.08f : 0.6f, 1700f);
-        Matrix.setLookAtM(view, 0, camPos[0], camPos[1], camPos[2], camLook[0], camLook[1], camLook[2], 0, 1, 0);
+        Matrix.perspectiveM(proj, 0, cockpit ? (p.moto ? 68 : 60) : 58, width / (float) height, cockpit ? 0.08f : 0.6f, 1700f);
+        Matrix.setLookAtM(view, 0, camPos[0], camPos[1], camPos[2], camLook[0], camLook[1], camLook[2], camUp[0], camUp[1], camUp[2]);
         buildDynamic(night);
         drawScene(night, fog, !cockpit, false);
 
@@ -219,6 +249,21 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         float tx, ty, tz, lx, ly, lz;
         switch (camMode) {
             case CAM_COCKPIT: {
+                if (p.moto) {
+                    // helmet camera: the rider's eyes, rolling with the lean of the bike
+                    double lr = Math.toRadians(leanDeg);
+                    float rx = hy, ry = -hx;      // right of the heading (world)
+                    float hgt = 1.58f;
+                    float sx = (float) Math.sin(lr) * hgt, up = (float) Math.cos(lr) * hgt;
+                    float x = p.x - hx * 0.14f + rx * sx, y = p.y - hy * 0.14f + ry * sx;
+                    camPos[0] = x; camPos[1] = up; camPos[2] = -y;
+                    camLook[0] = x + hx * 20; camLook[1] = up - 5.2f; camLook[2] = -(y + hy * 20);
+                    float s = (float) Math.sin(lr) * 0.85f, c = (float) Math.cos(lr);
+                    camUp[0] = rx * s; camUp[1] = c; camUp[2] = -ry * s;
+                    camInit = false;
+                    saveCam();
+                    return;
+                }
                 float lefx = -hy, lefy = hx;
                 float x = p.x + hx * 0.1f + lefx * 0.36f, y = p.y + hy * 0.1f + lefy * 0.36f;
                 float eye = 1.2f + (CarSpec.ALL[p.model].height - 1.47f) * 0.75f;
@@ -233,8 +278,9 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
                 lx = p.x + hx * 8; ly = 0; lz = -(p.y + hy * 8);
                 break;
             default:
-                tx = p.x - hx * 7.6f; ty = 3.1f; tz = -(p.y - hy * 7.6f);
-                lx = p.x + hx * 5; ly = 1.1f; lz = -(p.y + hy * 5);
+                float back = p.moto ? 5.0f : 7.6f;
+                tx = p.x - hx * back; ty = p.moto ? 2.5f : 3.1f; tz = -(p.y - hy * back);
+                lx = p.x + hx * 5; ly = p.moto ? 1.0f : 1.1f; lz = -(p.y + hy * 5);
                 break;
         }
         if (!camInit) {
@@ -388,11 +434,34 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         Matrix.translateM(model, 0, v.x, v.lift, -v.y);
         Matrix.rotateM(model, 0, (float) Math.toDegrees(Math.atan2(v.hx, -v.hy)), 0, 1, 0);
         if (v.pitch != 0) Matrix.rotateM(model, 0, v.pitch, 1, 0, 0);
+        if (v.isPlayer && ((Player) v).moto) Matrix.rotateM(model, 0, leanDeg, 0, 0, 1);
         GLES20.glUniform3f(gl.uTint, v.color[0], v.color[1], v.color[2]);
         draw(carMeshes[v.model], model, 0f);
     }
 
+    private void drawMotoView(Player p) {
+        float hd = (float) Math.atan2(p.hx, -p.hy);
+        Matrix.setIdentityM(model, 0);
+        Matrix.translateM(model, 0, p.x, 0, -p.y);
+        Matrix.rotateM(model, 0, (float) Math.toDegrees(hd), 0, 1, 0);
+        Matrix.rotateM(model, 0, leanDeg, 0, 0, 1);
+        GLES20.glUniform3f(gl.uTint, p.color[0], p.color[1], p.color[2]);
+        GLES20.glUniform1f(gl.uSpec, 0.6f);
+        draw(interior, model, 0f);
+        float[] bm = new float[16];
+        System.arraycopy(model, 0, bm, 0, 16);
+        Matrix.translateM(bm, 0, 0, Interior.BAR_Y, Interior.BAR_Z);
+        Matrix.rotateM(bm, 0, -24, 1, 0, 0);
+        Matrix.rotateM(bm, 0, -barDeg, 0, 1, 0);
+        Matrix.rotateM(bm, 0, 24, 1, 0, 0);
+        Matrix.translateM(bm, 0, 0, -Interior.BAR_Y, -Interior.BAR_Z);
+        GLES20.glUniform3f(gl.uTint, 1, 1, 1);
+        draw(wheelMesh, bm, 0f);
+        GLES20.glUniform1f(gl.uSpec, 0f);
+    }
+
     private void drawInterior(Player p) {
+        if (p.moto) { drawMotoView(p); return; }
         float hd = (float) Math.atan2(p.hx, -p.hy);
         if (!headingInit) { prevHeading = hd; headingInit = true; }
         float d = hd - prevHeading;

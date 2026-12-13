@@ -13,6 +13,8 @@ public final class Lesson {
     public int[][] waypoints = new int[0][];
     public int goal = GOAL_ROUTE;
     public boolean forcePeds, forceCross, ambulance, train, night, signalStop, exam;
+    /** A2 class: ridden on the 35 kW motorcycle (ids start with "a2_"). */
+    public boolean moto;
     public int traffic = 24;
     /** Exam scenario description for the list (both languages). */
     String descTr = "", descEn = "";
@@ -231,8 +233,60 @@ public final class Lesson {
         return l;
     }
 
+    /** The same scenario ridden on the A2 motorcycle (motorcycle wording for the start and parking steps). */
+    public static Lesson a2(Lesson b) {
+        String tTr = b.titleTr, tEn = b.titleEn, bTr = b.briefTr, bEn = b.briefEn, pTr = b.tipTr, pEn = b.tipEn;
+        String base = b.id;
+        if (base.equals("kalkis")) {
+            tTr = "Kalkış Hazırlığı ve Yola Çıkış (Motosiklet)";
+            tEn = "Getting Ready and Moving Off (Motorcycle)";
+            bTr = "Sınavın ilk dakikası: koruyucu donanımı giyin (eldiven, mont, dizlik, dirseklik, bilekleri kapatan bot), kaskı takıp çene kayışını bağlayın ve aynaları ayarlayın. "
+                    + "Boş viteste motoru çalıştırın, yan sehpayı kaldırın, debriyajı çekip 1. vitese alın; SOLA sinyal verip ayna ve omuz kontrolüyle trafiğe çıkın. "
+                    + "30 km/s'lik sokakta ilerleyip SAĞA sinyalle yanaşın: boşa alın, motoru durdurun, yan sehpayı açın.";
+            bEn = "The first minute of the test: put on the protective gear (gloves, jacket, knee and elbow pads, boots covering the ankles), put on the helmet, fasten the chin strap and adjust the mirrors. "
+                    + "Start the engine in neutral, fold the side stand, pull the clutch and select 1st; signal LEFT, check the mirror and over your shoulder, then join traffic. "
+                    + "Ride along the 30 km/h street, signal RIGHT and pull over: neutral, engine off, side stand down.";
+            pTr = "Sıra: Donanım → Kask → Ayna → Boş + Motor → Sehpa yukarı → Debriyaj + 1. vites → Sol sinyal → Omuz kontrolü → Kalkış.";
+            pEn = "Order: Gear → Helmet → Mirrors → Neutral + Engine → Stand up → Clutch + 1st → Left signal → Shoulder check → Move off.";
+        } else if (base.equals("serbest")) {
+            tTr = "A2 Serbest Sürüş";
+            tEn = "A2 Free Ride";
+            bTr = "Şehirde motosikletle dilediğiniz gibi dolaşın. Kask kamerası kayıtta; tüm kurallar denetlenir, hatalar anında söylenir. Kaskı takın, boşta motoru çalıştırın, yan sehpayı kaldırıp debriyajla 1. vitese alın.";
+            bEn = "Ride around town as you like. The helmet camera is recording; every rule is checked and faults are announced at once. Put on the helmet, start in neutral, fold the side stand and select 1st with the clutch.";
+        } else if (base.equals("park")) {
+            bTr = "Park alanına sağa sinyal vererek yanaşın. Yaya geçidi ve kavşaklara 5 m, otobüs durağına 15 m mesafede park edilmez. Durunca boş vitese alın, motoru kapatın ve yan sehpayı açın.";
+            bEn = "Signal right and pull into the parking area. No parking within 5 m of crossings and junctions or 15 m of a bus stop. After stopping, select neutral, switch off the engine and lower the side stand.";
+        } else if (b.exam) {
+            tTr = "A2 " + b.titleTr;
+            tEn = "A2 " + b.titleEn;
+            bTr = "A2 akan trafik bölümü: pisti geçen aday, sınav görevlisinin talimatlarıyla trafiğe çıkar. Donanım ve kaskla başlayın, şerit içinde güvenli konumda sürün, kavşaklarda geçiş hakkına uyun ve parkuru yanaşıp park ederek bitirin. Kırmızı hata sınavı bitirir, iki sarı hata başarısızlıktır.";
+            bEn = "A2 road section: after passing the course the candidate rides in traffic following the examiner's instructions. Start with your gear and helmet, keep a safe position in the lane, respect right of way and finish by pulling over and parking. A red fault ends the exam, two yellow faults fail it.";
+        }
+        Lesson l = new Lesson("a2_" + base, b.exam || base.equals("serbest") ? "🏍️" : b.icon, tTr, bTr, pTr).en(tEn, bEn, pEn);
+        l.descTr = b.descTr;
+        l.descEn = b.descEn;
+        l.start = b.start;
+        l.startFrac = b.startFrac;
+        l.atCurb = b.atCurb;
+        l.ready = b.ready;
+        l.startInnerLane = b.startInnerLane;
+        l.waypoints = b.waypoints;
+        l.goal = b.goal;
+        l.forcePeds = b.forcePeds;
+        l.forceCross = b.forceCross;
+        l.ambulance = b.ambulance;
+        l.train = b.train;
+        l.night = b.night;
+        l.signalStop = b.signalStop;
+        l.exam = b.exam;
+        l.traffic = b.traffic;
+        l.moto = true;
+        return l;
+    }
+
     public static Lesson byId(String id) {
         if (id == null) return free();
+        if (id.startsWith("a2_")) return a2(byId(id.substring(3)));
         if (id.startsWith("sinav")) return exam(Integer.parseInt(id.substring(5)));
         for (Lesson l : LESSONS) if (l.id.equals(id)) return l;
         return free();

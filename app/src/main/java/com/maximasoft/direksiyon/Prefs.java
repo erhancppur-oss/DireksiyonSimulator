@@ -49,6 +49,13 @@ public final class Prefs {
     public static void setCar(int v) { pi("car", v); }
     public static int color() { return i("color", 0); }
     public static void setColor(int v) { pi("color", v); }
+    /** Main-menu licence class: 0 = B (car), 1 = A2 (motorcycle). */
+    public static int license() { return i("license", 0); }
+    public static void setLicense(int v) { pi("license", v); }
+    public static int motoCamera() { return i("moto_cam", 1); }
+    public static void setMotoCamera(int v) { pi("moto_cam", v); }
+    public static int motoColor() { return i("moto_color", 0); }
+    public static void setMotoColor(int v) { pi("moto_color", v); }
     public static boolean manual() { return b("manual", false); }
     public static void setManual(boolean v) { pb("manual", v); }
     /** SUV and EV and the last four colours are unlocked with a rewarded ad. */
@@ -103,6 +110,8 @@ public final class Prefs {
     public static int drives() { return i("drives", 0); }
     public static int quizBest() { return i("quiz_best", 0); }
     public static void setQuizBest(int v) { if (v > quizBest()) pi("quiz_best", v); }
+    public static int quizBestA2() { return i("quiz_best_a2", 0); }
+    public static void setQuizBestA2(int v) { if (v > quizBestA2()) pi("quiz_best_a2", v); }
     public static boolean introSeen() { return b("intro", false); }
     public static void setIntroSeen() { pb("intro", true); }
 }

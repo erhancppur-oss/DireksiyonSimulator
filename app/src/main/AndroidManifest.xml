@@ -42,6 +42,11 @@
         <activity android:name=".SignsActivity" android:screenOrientation="sensorLandscape" />
         <activity android:name=".SourcesActivity" android:screenOrientation="sensorLandscape" />
         <activity android:name=".AboutActivity" android:screenOrientation="sensorLandscape" />
+        <activity android:name=".A2GuideActivity" android:screenOrientation="sensorLandscape" />
+        <activity
+            android:name=".MotoActivity"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
         <activity
             android:name=".DriveActivity"
             android:screenOrientation="sensorLandscape"

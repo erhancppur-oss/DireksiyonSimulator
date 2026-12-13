@@ -14,6 +14,9 @@ public final class Player extends Vehicle {
     // ---- car state ----
     public boolean engineOn, belt, handbrake = true, seatSet, mirrorsSet;
     public boolean manual;
+    /** A2 motorcycle: belt = helmet, seatSet = protective gear, handbrake = side stand. */
+    public boolean moto;
+    public float frontBrake;               // moto: front brake lever (0..1); brake = rear brake pedal
     public int gear;                        // automatic: 0=P 1=R 2=N 3=D ; manual: -1=R 0=N 1..5
     public boolean lowBeam, highBeam;
     public int turnChoice = Path.STRAIGHT;  // chosen at the next junction
@@ -29,6 +32,8 @@ public final class Player extends Vehicle {
 
     public static final String[] AUTO_GEARS = {"P", "R", "N", "D"};
     private static final float[] GEAR_MAX = {0, 7, 13, 19, 26, 40};   // m/s per manual gear
+    private static final float[] MOTO_GEAR_MAX = {0, 8, 13, 18, 24, 31, 45};
+    public int maxGear() { return moto ? 6 : 5; }
 
     public Player() {
         isPlayer = true;
@@ -57,15 +62,17 @@ public final class Player extends Vehicle {
                 float max = topSpeed;
                 float acc = accel * (1f - Math.min(1f, v / max));
                 if (manual) {
-                    float gmax = GEAR_MAX[gear];
-                    float lo = gear == 1 ? 0 : GEAR_MAX[gear - 1] * 0.45f;
+                    float[] gm = moto ? MOTO_GEAR_MAX : GEAR_MAX;
+                    float gmax = gm[gear];
+                    float lo = gear == 1 ? 0 : gm[gear - 1] * 0.45f;
                     if (clutch) acc = 0;
                     else if (v > gmax) acc = 0;
                     else if (v < lo) acc *= 0.25f;
-                    rpm = 850 + Math.min(1f, v / gmax) * 5200;
+                    rpm = (moto ? 1300 : 850) + Math.min(1f, v / gmax) * (moto ? 9000 : 5200);
                     if (!clutch) {
                         // stall: braking to a stop in gear, or pulling away in a high gear
-                        if ((v < 1.0f && brake > 0.2f && gear >= 1) || (v < 2.0f && gear >= 3 && throttle > 0.1f)) {
+                        if ((v < 1.0f && Math.max(brake, frontBrake) > 0.2f && gear >= 1) || (v < 2.0f && gear >= 3 && throttle > 0.1f)
+                                || (moto && handbrake && gear >= 1)) {   // side-stand switch kills the engine in gear
                             stalled = true;
                         }
                     } else rpm = 900 + throttle * 2500;
@@ -87,7 +94,7 @@ public final class Player extends Vehicle {
         } else {
             rpm = 0;
         }
-        float stopForce = brake * 8.5f + (handbrake ? 3.5f : 0f) + (inPark() ? 6f : 0f);
+        float stopForce = moto ? brake * 4.0f + frontBrake * 7.5f : brake * 8.5f + (handbrake ? 3.5f : 0f) + (inPark() ? 6f : 0f);
         if (v > 0) {
             v += (a - drag) * dt;
             v -= stopForce * dt;
@@ -102,7 +109,7 @@ public final class Player extends Vehicle {
             else if (a < -(stopForce + 0.05f)) v += (a + stopForce) * dt;
         }
         if (v < -3f) v = -3f;
-        braking = brake > 0.05f;
+        braking = brake > 0.05f || frontBrake > 0.05f;
         if (stalled) {
             engineOn = false;
             v = 0;

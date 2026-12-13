@@ -26,6 +26,7 @@ public final class Models {
             case CarSpec.BUS: bus(m, L, hw, H); return m;
             case CarSpec.TRUCK: truck(m, L, hw, H); return m;
             case CarSpec.TOW: tow(m, L, hw, H); return m;
+            case CarSpec.MOTO: moto(m, true, true); return m;
             default: break;
         }
         boolean box = model == CarSpec.VAN || model == CarSpec.MINIBUS || model == CarSpec.AMBULANCE;
@@ -315,5 +316,159 @@ public final class Models {
             m.quad(-0.5f * k, 0.03f, 0.5f * k, 0.5f * k, 0.03f, 0.5f * k, 0.5f * k, 0.03f, -0.5f * k, -0.5f * k, 0.03f, -0.5f * k, 0, 0, 1, 1);
         }
         return m;
+    }
+
+    // ------------------------------------------------------------------ A2 motorcycle
+    static final float[] JACKET = {0.13f, 0.13f, 0.15f};
+    static final float[] JEANS = {0.16f, 0.2f, 0.3f};
+    static final float[] PAD = {0.45f, 0.47f, 0.5f};
+    static final float[] HELMET = {0.95f, 0.95f, 0.96f};
+
+    /** Square beam of thickness tx (local x) / ty between two points (used for forks, frame and limbs). */
+    public static void beam(MeshBuilder m, float x0, float y0, float z0, float x1, float y1, float z1, float t) {
+        float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+        float l = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (l < 1e-4f) return;
+        dx /= l; dy /= l; dz /= l;
+        // two perpendicular axes
+        float ax, ay, az;
+        if (Math.abs(dx) < 0.9f) { ax = 0; ay = -dz; az = dy; } else { ax = -dy; ay = dx; az = 0; }
+        float al = (float) Math.sqrt(ax * ax + ay * ay + az * az);
+        ax /= al; ay /= al; az /= al;
+        float bx = dy * az - dz * ay, by = dz * ax - dx * az, bz = dx * ay - dy * ax;
+        float h = t / 2;
+        float[][] c = new float[4][];
+        float[][] o = {{h, h}, {-h, h}, {-h, -h}, {h, -h}};
+        for (int i = 0; i < 4; i++) c[i] = new float[]{ax * o[i][0] + bx * o[i][1], ay * o[i][0] + by * o[i][1], az * o[i][0] + bz * o[i][1]};
+        for (int i = 0; i < 4; i++) {
+            float[] p = c[i], q = c[(i + 1) % 4];
+            m.quad(x0 + p[0], y0 + p[1], z0 + p[2], x0 + q[0], y0 + q[1], z0 + q[2],
+                    x1 + q[0], y1 + q[1], z1 + q[2], x1 + p[0], y1 + p[1], z1 + p[2], 0, 0, 1, 1);
+        }
+    }
+
+    /** 250 cc naked bike (tank and tail in the paint colour); with the rider unless riderless. */
+    public static void moto(MeshBuilder m, boolean rider, boolean bars) {
+        float R = 0.31f, zf = 0.68f, zr = -0.66f;
+        // tyres, rims, front disc
+        m.color(TYRE);
+        m.wheel(0, R, zf, R, 0.13f, 18);
+        m.wheel(0, R, zr, R, 0.16f, 18);
+        m.color(0.2f, 0.2f, 0.22f);
+        m.wheel(0, R, zf, R * 0.68f, 0.14f, 14);
+        m.wheel(0, R, zr, R * 0.68f, 0.17f, 14);
+        m.color(0.75f, 0.76f, 0.78f);
+        m.wheel(0.085f, R, zf, R * 0.62f, 0.012f, 16);
+        // forks (gold upside-down forks) and triple clamp
+        m.color(0.82f, 0.62f, 0.18f);
+        for (int s = -1; s <= 1; s += 2) beam(m, s * 0.095f, R, zf, s * 0.095f, 0.98f, 0.5f, 0.045f);
+        m.color(0.2f, 0.2f, 0.22f);
+        m.box(0, 0.94f, 0.51f, 0.26f, 0.05f, 0.08f, true);
+        // frame, swingarm, engine
+        m.color(0.18f, 0.18f, 0.2f);
+        beam(m, 0, 0.95f, 0.48f, 0, 0.55f, -0.2f, 0.07f);
+        beam(m, 0, 0.95f, 0.48f, 0, 0.32f, 0.3f, 0.06f);
+        for (int s = -1; s <= 1; s += 2) beam(m, s * 0.1f, 0.42f, -0.18f, s * 0.1f, R, zr, 0.05f);
+        m.color(0.28f, 0.29f, 0.31f);
+        m.box(0, 0.2f, 0.1f, 0.3f, 0.36f, 0.42f, true);
+        m.color(0.45f, 0.46f, 0.48f);
+        for (int i = 0; i < 4; i++) m.box(0, 0.38f + i * 0.04f, 0.22f, 0.32f, 0.015f, 0.2f, false);
+        // exhaust on the right side (-X)
+        m.color(0.55f, 0.56f, 0.6f);
+        beam(m, -0.06f, 0.3f, 0.28f, -0.16f, 0.22f, -0.05f, 0.05f);
+        beam(m, -0.16f, 0.22f, -0.05f, -0.18f, 0.42f, -0.55f, 0.11f);
+        // tank, side covers and tail in paint colour
+        m.tint();
+        m.setTransform(0, 0, 0, 0, 1);
+        m.profile(new float[]{-0.1f, 0.78f, 0.42f, 0.86f, 0.36f, 1.02f, 0.0f, 1.04f, -0.1f, 0.95f}, 0.17f, 0.13f, 0.95f);
+        m.profile(new float[]{-0.62f, 0.8f, -0.42f, 0.8f, -0.88f, 0.98f, -0.95f, 0.96f}, 0.1f, 0.07f, 0.9f);
+        m.box(0, 0.55f, 0.05f, 0.3f, 0.22f, 0.3f, false);
+        // seat
+        m.color(0.07f, 0.07f, 0.08f);
+        m.box(0, 0.83f, -0.36f, 0.27f, 0.08f, 0.56f, false);
+        // headlight, tail light, plate
+        m.color(0.98f, 0.97f, 0.9f);
+        m.sphere(0, 0.9f, 0.63f, 0.09f, 0.08f, 0.06f, 10, 6);
+        m.color(0.9f, 0.08f, 0.08f);
+        m.box(0, 0.88f, -0.93f, 0.12f, 0.05f, 0.03f, false);
+        m.color(1f, 1f, 1f);
+        m.box(0, 0.6f, -0.92f, 0.2f, 0.12f, 0.01f, false);
+        m.color(0.1f, 0.25f, 0.7f);
+        m.box(0.085f, 0.6f, -0.925f, 0.03f, 0.12f, 0.01f, false);
+        // indicators
+        m.color(1f, 0.6f, 0.05f);
+        m.box(0.14f, 0.86f, 0.58f, 0.06f, 0.03f, 0.03f, false);
+        m.box(-0.14f, 0.86f, 0.58f, 0.06f, 0.03f, 0.03f, false);
+        m.box(0.12f, 0.85f, -0.88f, 0.06f, 0.03f, 0.03f, false);
+        m.box(-0.12f, 0.85f, -0.88f, 0.06f, 0.03f, 0.03f, false);
+        if (bars) handlebar(m);
+        if (!rider) return;
+        // rider: boots on the pegs, padded knees, jacket, gloves and full-face helmet
+        for (int s = -1; s <= 1; s += 2) {
+            float x = s * 0.17f;
+            m.color(JEANS);
+            beam(m, x * 0.8f, 0.92f, -0.28f, x * 1.25f, 0.8f, 0.12f, 0.15f);       // thigh
+            beam(m, x * 1.25f, 0.8f, 0.12f, x * 1.15f, 0.42f, -0.06f, 0.12f);     // shin
+            m.color(PAD);
+            m.box(x * 1.28f, 0.72f, 0.13f, 0.1f, 0.14f, 0.07f, false);           // knee pad
+            m.color(0.06f, 0.06f, 0.07f);
+            m.box(x * 1.15f, 0.34f, -0.02f, 0.1f, 0.12f, 0.24f, true);           // boot
+            m.color(JACKET);
+            beam(m, x, 1.43f, -0.06f, x * 1.45f, 1.2f, 0.2f, 0.1f);              // upper arm
+            beam(m, x * 1.45f, 1.2f, 0.2f, s * 0.31f, 1.08f, 0.42f, 0.085f);     // forearm
+            m.color(PAD);
+            m.box(x * 1.47f, 1.16f, 0.2f, 0.09f, 0.08f, 0.08f, false);           // elbow pad
+            m.color(0.05f, 0.05f, 0.05f);
+            m.sphere(s * 0.31f, 1.08f, 0.42f, 0.05f, 0.045f, 0.06f, 8, 5);        // glove
+        }
+        m.color(JACKET);
+        beam(m, 0, 0.92f, -0.3f, 0, 1.4f, -0.08f, 0.33f);                        // torso
+        m.color(1f, 0.55f, 0.05f);
+        beam(m, 0, 1.1f, -0.24f, 0, 1.36f, -0.12f, 0.335f);                      // reflective stripe
+        m.color(JACKET);
+        beam(m, 0, 1.12f, -0.22f, 0, 1.42f, -0.08f, 0.34f);
+        m.color(HELMET);
+        m.sphere(0, 1.6f, -0.02f, 0.15f, 0.16f, 0.17f, 14, 8);
+        m.color(0.05f, 0.07f, 0.1f);
+        m.sphere(0, 1.6f, 0.06f, 0.125f, 0.07f, 0.11f, 12, 6);                    // visor
+        m.color(0.9f, 0.15f, 0.12f);
+        m.box(0, 1.73f, -0.02f, 0.04f, 0.04f, 0.3f, false);                        // helmet stripe
+        m.color(0.05f, 0.05f, 0.05f);
+        m.box(0.0f, 1.7f, -0.17f, 0.07f, 0.05f, 0.05f, false);                     // helmet camera
+    }
+
+    /** Handlebar with grips, levers and mirrors, built around the steering axis (origin at the clamp). */
+    public static void handlebar(MeshBuilder m) {
+        m.color(0.1f, 0.1f, 0.11f);
+        beam(m, -0.34f, 1.05f, 0.42f, -0.12f, 1.0f, 0.47f, 0.028f);
+        beam(m, -0.12f, 1.0f, 0.47f, 0.12f, 1.0f, 0.47f, 0.03f);
+        beam(m, 0.12f, 1.0f, 0.47f, 0.34f, 1.05f, 0.42f, 0.028f);
+        m.color(0.04f, 0.04f, 0.04f);
+        beam(m, -0.36f, 1.055f, 0.418f, -0.25f, 1.035f, 0.435f, 0.045f);
+        beam(m, 0.25f, 1.035f, 0.435f, 0.36f, 1.055f, 0.418f, 0.045f);
+        m.color(0.6f, 0.62f, 0.66f);
+        beam(m, 0.22f, 1.05f, 0.47f, 0.33f, 1.03f, 0.53f, 0.018f);    // clutch lever (left)
+        beam(m, -0.22f, 1.05f, 0.47f, -0.33f, 1.03f, 0.53f, 0.018f);  // front brake lever (right)
+        m.color(0.15f, 0.15f, 0.17f);
+        m.box(0.22f, 1.02f, 0.44f, 0.06f, 0.06f, 0.06f, false);       // left switch block (indicator, horn)
+        m.box(-0.22f, 1.02f, 0.44f, 0.06f, 0.06f, 0.06f, false);      // right switch block (starter, kill)
+        m.color(0.9f, 0.1f, 0.1f);
+        m.box(-0.22f, 1.08f, 0.44f, 0.025f, 0.012f, 0.025f, false);   // engine kill switch
+        // mirrors
+        m.color(0.1f, 0.1f, 0.11f);
+        for (int s = -1; s <= 1; s += 2) {
+            beam(m, s * 0.2f, 1.05f, 0.45f, s * 0.29f, 1.27f, 0.43f, 0.016f);
+            m.box(s * 0.3f, 1.25f, 0.43f, 0.15f, 0.08f, 0.02f, false);
+        }
+        m.color(0.55f, 0.65f, 0.75f);
+        m.box(0.3f, 1.255f, 0.418f, 0.13f, 0.065f, 0.005f, false);
+        m.box(-0.3f, 1.255f, 0.418f, 0.13f, 0.065f, 0.005f, false);
+        // instrument cluster (round tacho + digital screen)
+        m.color(0.05f, 0.05f, 0.06f);
+        m.box(0, 1.04f, 0.5f, 0.2f, 0.12f, 0.06f, false);
+        m.color(0.08f, 0.35f, 0.55f);
+        m.quad(0.085f, 1.05f, 0.468f, -0.085f, 1.05f, 0.468f, -0.085f, 1.15f, 0.478f, 0.085f, 1.15f, 0.478f, 0, 0, 1, 1);
+        m.color(0.95f, 0.55f, 0.1f);
+        m.quad(0.07f, 1.13f, 0.475f, -0.03f, 1.13f, 0.475f, -0.03f, 1.14f, 0.476f, 0.07f, 1.14f, 0.476f, 0, 0, 1, 1);
     }
 }

@@ -203,4 +203,39 @@ public final class Interior {
         float nx = (float) Math.cos(a), ny = (float) Math.sin(a);
         return new float[]{cx + nx * (float) Math.cos(b) * r, cy + ny * (float) Math.cos(b) * r, (float) Math.sin(b) * r};
     }
+
+    // ------------------------------------------------------------------ A2 motorcycle (helmet camera)
+    /** Steering pivot of the handlebar (local frame of the bike). */
+    public static final float BAR_Y = 1.0f, BAR_Z = 0.47f;
+
+    /** The bike as seen from the rider's helmet: tank, frame and wheels (the bars are separate). */
+    public static MeshBuilder motoBody() {
+        MeshBuilder m = new MeshBuilder();
+        Models.white(m);
+        Models.moto(m, false, false);
+        // rider's thighs and knees hugging the tank
+        for (int s = -1; s <= 1; s += 2) {
+            float x = s * 0.17f;
+            m.color(Models.JEANS);
+            Models.beam(m, x * 0.8f, 0.92f, -0.28f, x * 1.25f, 0.8f, 0.12f, 0.15f);
+            m.color(Models.PAD);
+            m.box(x * 1.28f, 0.72f, 0.13f, 0.1f, 0.14f, 0.07f, false);
+        }
+        return m;
+    }
+
+    /** Handlebar, cluster, mirrors, the rider's forearms and gloves, around the steering pivot. */
+    public static MeshBuilder motoBars() {
+        MeshBuilder m = new MeshBuilder();
+        Models.white(m);
+        Models.handlebar(m);
+        for (int s = -1; s <= 1; s += 2) {
+            m.color(Models.JACKET);
+            Models.beam(m, s * 0.27f, 1.2f, 0.18f, s * 0.31f, 1.08f, 0.42f, 0.085f);
+            m.color(0.05f, 0.05f, 0.05f);
+            m.sphere(s * 0.31f, 1.07f, 0.42f, 0.055f, 0.05f, 0.065f, 10, 6);
+            m.box(s * 0.31f, 1.06f, 0.46f, 0.09f, 0.03f, 0.05f, false);
+        }
+        return m;
+    }
 }

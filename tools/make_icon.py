@@ -1,4 +1,4 @@
-"""App icon: white steering wheel whose lower spoke becomes a road (green gradient).
+"""App icon: white steering wheel whose lower spoke becomes a road (green gradient), with an orange A2 badge.
 Writes adaptive launcher layers (mipmap-*dpi) and store/icon-512.png, and refreshes the
 icon on the feature graphic.  Usage: python tools/make_icon.py <project root>"""
 import sys, math
@@ -35,7 +35,9 @@ def foreground(n, B):
     ImageDraw.Draw(rm).polygon([(cx - hw(cy), cy), (cx + hw(cy), cy), (cx + hw(bottom), bottom), (cx - hw(bottom), bottom)], fill=255)
     layer = Image.new('RGBA', (n, n), (0, 0, 0, 0))
     sh = ImageChops.lighter(wm, rm).filter(ImageFilter.GaussianBlur(B * 0.02)).point(lambda v: int(v * 0.3))
-    sh = ImageChops.offset(sh, 0, int(B * 0.015))
+    dy = int(B * 0.015)
+    sh = ImageChops.offset(sh, 0, dy)
+    ImageDraw.Draw(sh).rectangle([0, 0, n, dy + 2], fill=0)   # offset() wraps the road's shadow to the top edge
     layer.paste((0, 40, 30, 255), (0, 0), sh)
     layer.paste((0x1F, 0x29, 0x37, 255), (0, 0), rm)
     layer.paste((255, 255, 255, 255), (0, 0), wm)
@@ -46,6 +48,13 @@ def foreground(n, B):
         t0, t1 = B * (0.006 + 0.012 * f0), B * (0.006 + 0.012 * f1)
         d.polygon([(cx - t0, y0), (cx + t0, y0), (cx + t1, y1), (cx - t1, y1)], fill=(0xFD, 0xE0, 0x47, 255))
     d.ellipse([cx - B * 0.035, cy - B * 0.035, cx + B * 0.035, cy + B * 0.035], fill=(0x10, 0xB9, 0x81, 255))
+    # A2 badge (motorcycle licence) on the upper right of the wheel
+    bx, by, br = cx + R * 0.86, cy - R * 0.86, B * 0.118
+    d.ellipse([bx - br - B * 0.012, by - br - B * 0.012, bx + br + B * 0.012, by + br + B * 0.012], fill=(255, 255, 255, 255))
+    d.ellipse([bx - br, by - br, bx + br, by + br], fill=(0xF5, 0x7C, 0x00, 255))
+    from PIL import ImageFont
+    f = ImageFont.truetype('C:/Windows/Fonts/segoeuib.ttf', int(B * 0.125))
+    d.text((bx, by + B * 0.004), 'A2', font=f, fill=(255, 255, 255, 255), anchor='mm')
     return layer
 
 

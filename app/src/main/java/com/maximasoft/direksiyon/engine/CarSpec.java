@@ -4,7 +4,7 @@ package com.maximasoft.direksiyon.engine;
 public final class CarSpec {
     public static final int HATCH = 0, SEDAN = 1, SUV = 2, VAN = 3, EV = 4,
             TAXI = 5, MINIBUS = 6, BUS = 7, TRUCK = 8, AMBULANCE = 9, TOW = 10,
-            CITY = 11, WAGON = 12, CROSSOVER = 13, COUPE = 14;
+            CITY = 11, WAGON = 12, CROSSOVER = 13, COUPE = 14, MOTO = 15;
 
     public final int id;
     public final String name, desc;
@@ -42,6 +42,7 @@ public final class CarSpec {
             new CarSpec(WAGON, "Station Wagon", "Uzun tavanlı, geniş bagajlı aile otomobili. Geri manevrada boyuna dikkat.", 4.65f, 1.80f, 1.50f, 2.6f, 190, true, null),
             new CarSpec(CROSSOVER, "Crossover", "Hatchback ile SUV arası; biraz yüksek oturuş, şehirde pratik.", 4.25f, 1.80f, 1.58f, 2.6f, 185, false, null),
             new CarSpec(COUPE, "Spor Coupe", "Alçak ve güçlü iki kapılı otomobil. Gaza hassas, hız sınırlarına dikkat!", 4.50f, 1.84f, 1.36f, 3.6f, 240, true, null),
+            new CarSpec(MOTO, "A2 Motosiklet (35 kW)", "Sürücü kurslarının 250 cc'lik çıplak motosikleti. 6 ileri vites, el debriyajı, ön ve arka fren.", 2.05f, 0.8f, 1.12f, 3.4f, 160, true, null),
     };
 
     static final String[][] EN = {
@@ -54,7 +55,8 @@ public final class CarSpec {
             {"City Car", "Small and light. Very easy in narrow streets and parking, ideal for a first drive."},
             {"Estate (Wagon)", "Long-roof family car with a big boot. Mind its length when reversing."},
             {"Crossover", "Between a hatchback and an SUV; slightly raised seating, practical in town."},
-            {"Sports Coupé", "Low, powerful two-door car. Sensitive throttle, watch the speed limits!"}};
+            {"Sports Coupé", "Low, powerful two-door car. Sensitive throttle, watch the speed limits!"},
+            {"A2 Motorcycle (35 kW)", "The 250 cc naked bike of Turkish riding schools. 6 gears, hand clutch, front and rear brakes."}};
     static final String[] COLOR_EN = {"Red", "White", "Navy", "Black", "Silver", "Green", "Orange", "Purple"};
 
     public String name() { return T.en && id < EN.length ? EN[id][0] : name; }

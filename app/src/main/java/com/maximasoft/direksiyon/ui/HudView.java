@@ -32,7 +32,7 @@ public final class HudView extends View {
 
     static final int B_STEER_L = 1, B_STEER_R = 2, B_GAS = 3, B_BRAKE = 4, B_CLUTCH = 5, B_SIG_L = 6, B_SIG_R = 7,
             B_MIRROR = 8, B_HORN = 9, B_BELT = 10, B_ENGINE = 11, B_HANDBRAKE = 12, B_LOW = 13, B_HIGH = 14,
-            B_HAZARD = 15, B_PAUSE = 16, B_CAM = 17, B_SEAT = 18, B_MIRRORS = 19, B_STALK = 20, B_GEAR = 100;
+            B_HAZARD = 15, B_PAUSE = 16, B_CAM = 17, B_SEAT = 18, B_MIRRORS = 19, B_STALK = 20, B_FBRAKE = 21, B_GEAR = 100;
 
     static final class Btn {
         int id;
@@ -61,7 +61,7 @@ public final class HudView extends View {
 
     // indicator stalk drag state
     private int stalkPointer = -1;
-    private float stalkStartY, stalkDrag;
+    private float stalkStartY, stalkStartX, stalkDrag;
     private boolean stalkActed;
 
     private final ArrayList<Toast> toasts = new ArrayList<>();
@@ -90,6 +90,7 @@ public final class HudView extends View {
         add(B_GAS, "GAZ", true);
         add(B_BRAKE, "FREN", true);
         if (pl.manual) add(B_CLUTCH, "DEBRİYAJ", true);
+        if (pl.moto) add(B_FBRAKE, "ÖN FREN", true);
         add(B_STALK, "", false);
         add(B_MIRROR, "Ayna", false);
         add(B_HORN, "Korna", true);
@@ -133,12 +134,20 @@ public final class HudView extends View {
         set(B_BRAKE, w - u * 33, h - u * 22, w - u * 15, h - u * 4);
         set(B_CLUTCH, w - u * 52, h - u * 22, w - u * 35, h - u * 4);
         set(B_GEARBOX, w - u * 34, h - u * 62, w - u * 15, h - u * 26);
+        if (world.player.moto) {
+            // right hand: throttle + front brake lever, right foot: rear brake; left hand: clutch + indicator switch
+            set(B_FBRAKE, w - u * 33, h - u * 22, w - u * 15, h - u * 4);
+            set(B_BRAKE, w - u * 52, h - u * 18, w - u * 35, h - u * 4);
+            set(B_GEARBOX, w - u * 30, h - u * 60, w - u * 15, h - u * 25);
+            set(B_CLUTCH, u * 47, h - u * 21, u * 66, h - u * 3);
+        }
         float bw = u * 12, gap = u * 1.4f, total = bw * 2 + gap;
         float x0 = w / 2f - total / 2 + (world.player.manual ? -u * 6 : 0);
         int[] row = {B_MIRROR, B_HORN};
         for (int i = 0; i < row.length; i++) set(row[i], x0 + i * (bw + gap), h - u * 12.5f, x0 + i * (bw + gap) + bw, h - u * 3);
         // indicator stalk next to the steering buttons: push up = right, pull down = left
         set(B_STALK, u * 47, h - u * 38, u * 66, h - u * 4);
+        if (world.player.moto) set(B_STALK, u * 47, h - u * 36, u * 66, h - u * 23);
         int[] col = {B_BELT, B_ENGINE, B_HANDBRAKE, B_LOW, B_HIGH, B_HAZARD};
         for (int i = 0; i < col.length; i++) {
             int c = i % 2, r = i / 2;
@@ -193,6 +202,7 @@ public final class HudView extends View {
                 if (b != null && b.id == B_STALK) {
                     stalkPointer = e.getPointerId(idx);
                     stalkStartY = y;
+                    stalkStartX = x;
                     stalkDrag = 0;
                     stalkActed = false;
                     b.down = true;
@@ -210,7 +220,8 @@ public final class HudView extends View {
                 if (stalkPointer >= 0) {
                     int pi = e.findPointerIndex(stalkPointer);
                     if (pi >= 0) {
-                        stalkDrag = e.getY(pi) - stalkStartY;
+                        // motorcycle thumb switch slides sideways (right = right signal), the car stalk up/down
+                        stalkDrag = world.player.moto ? -(e.getX(pi) - stalkStartX) : e.getY(pi) - stalkStartY;
                         if (!stalkActed && Math.abs(stalkDrag) > u * 4.5f) {
                             stalkActed = true;
                             moveStalk(stalkDrag < 0);
@@ -222,7 +233,8 @@ public final class HudView extends View {
                     if (b == null) continue;
                     // allow sliding between gas and brake
                     Btn now = hit(e.getX(i), e.getY(i));
-                    if (now != null && now != b && now.hold && (now.id == B_GAS || now.id == B_BRAKE)) {
+                    if (now != null && now != b && now.hold && (now.id == B_GAS || now.id == B_BRAKE || now.id == B_FBRAKE)
+                            && (b.id == B_GAS || b.id == B_BRAKE || b.id == B_FBRAKE)) {
                         b.down = false;
                         now.down = true;
                         pointers.put(e.getPointerId(i), now);
@@ -304,6 +316,18 @@ public final class HudView extends View {
             case B_SEAT: world.cmdSeat(); break;
             case B_MIRRORS: world.cmdMirrors(); break;
             case B_GEARBOX: {
+                if (pl.moto) {
+                    // sequential foot shifter: 1 - N - 2 - 3 - 4 - 5 - 6 (upper half = up, lower half = down)
+                    int[] order = {1, 0, 2, 3, 4, 5, 6};
+                    int idx = 0;
+                    for (int i = 0; i < order.length; i++) if (order[i] == pl.gear) idx = i;
+                    boolean upS = ty < b.r.centerY();
+                    idx = Math.max(0, Math.min(order.length - 1, idx + (upS ? 1 : -1)));
+                    // neutral is a half click between 1st and 2nd: a full click while rolling skips it
+                    if (order[idx] == 0 && pl.gear != 0 && pl.v > 1.0f) idx += upS ? 1 : -1;
+                    world.cmdGear(order[idx]);
+                    break;
+                }
                 int n = pl.manual ? 7 : 4, best = -1;
                 float bd = Float.MAX_VALUE;
                 for (int i = 0; i < n; i++) {
@@ -336,6 +360,8 @@ public final class HudView extends View {
         brake = approach(brake, brk.down ? 1f : 0f, dt * (brk.down ? 2.5f : 6f));
         pl.throttle = throttle;
         pl.brake = brake;
+        Btn fb = get(B_FBRAKE);
+        if (fb != null) { fbrake = approach(fbrake, fb.down ? 1f : 0f, dt * (fb.down ? 2.5f : 6f)); pl.frontBrake = fbrake; }
         pl.clutch = clu != null && clu.down;
         pl.hornDown = horn.down;
 
@@ -378,7 +404,24 @@ public final class HudView extends View {
         c.drawText(s, x, y, tp);
     }
 
+    private float fbrake;
+
+    /** Helmet-camera frame for the motorcycle: visor edge, chin bar and the recording mark. */
+    private void visor(Canvas c, int w, int h) {
+        p.setStyle(Paint.Style.FILL);
+        p.setShader(new android.graphics.RadialGradient(w / 2f, h * 0.45f, Math.max(w, h) * 0.62f,
+                new int[]{0x00000000, 0x00000000, 0xCC05070A}, new float[]{0f, 0.72f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+        p.setShader(null);
+        boolean blink = (System.currentTimeMillis() / 600) % 2 == 0;
+        int[] mr = GameRenderer.mirrorRect(w, h);
+        float x = mr[0] + u * 1.5f, y = mr[1] + mr[3] + u * 2.6f;
+        if (blink) { p.setColor(0xFFFF1744); c.drawCircle(x, y - u * 0.7f, u * 1.0f, p); }
+        text(c, T.t("REC  KASK KAMERASI", "REC  HELMET CAM"), x + u * 2, y, u * 2.1f, 0xCCFFFFFF, Paint.Align.LEFT);
+    }
+
     private void cockpit(Canvas c, int w, int h, Player pl) {
+        if (pl.moto) { if (pl.belt) visor(c, w, h); return; }
         if (pl != null) return;   // the 3D interior is rendered by GameRenderer
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFF15181C);
@@ -484,7 +527,7 @@ public final class HudView extends View {
         text(c, T.t("km/s", "km/h"), cx, cy + r * 0.9f, u * 2f, 0xFFB0BEC5, Paint.Align.CENTER);
         // gear + rpm
         text(c, pl.gearLabel(), cx + r * 0.55f, cy - r * 0.1f, u * 4f, 0xFF80DEEA, Paint.Align.CENTER);
-        float rpmFrac = Math.min(1f, pl.rpm / 6500f);
+        float rpmFrac = Math.min(1f, pl.rpm / (pl.moto ? 11000f : 6500f));
         p.setColor(0xFF37474F);
         c.drawRect(cx - r * 0.7f, cy - r * 0.42f, cx - r * 0.1f, cy - r * 0.32f, p);
         p.setColor(rpmFrac > 0.8f ? 0xFFFF7043 : 0xFF4FC3F7);
@@ -498,15 +541,19 @@ public final class HudView extends View {
         tri(c, cx - r - u * 0.5f, cy + r + u * 1.5f, u * 2.2f, true, l && blink ? 0xFF00E676 : 0x5537474F);
         tri(c, cx + r + u * 0.5f, cy + r + u * 1.5f, u * 2.2f, false, rr && blink ? 0xFF00E676 : 0x5537474F);
         float ly = cy + r + u * 3f;
-        float lx = cx - u * 6;
-        lamp(c, lx, ly, T.t("KEMER", "BELT"), pl.belt ? 0x5537474F : 0xFFFF5252);
-        lamp(c, lx + u * 6, ly, "(P)", pl.handbrake ? 0xFFFF5252 : 0x5537474F);
-        lamp(c, lx + u * 11.5f, ly, pl.highBeam ? T.t("UZUN", "HIGH") : T.t("FAR", "LIGHTS"), pl.highBeam ? 0xFF448AFF : pl.lowBeam ? 0xFF00E676 : 0x5537474F);
-        if (!pl.engineOn) lamp(c, lx + u * 19.5f, ly, T.t("MOTOR", "ENGINE"), 0xFFFFB300);
+        // lamps laid out left to right by their measured width, so longer (English) labels never overlap
+        tp.setTextSize(u * 1.7f);
+        float lx = Math.max(u * 1.2f, cx - r);
+        lx = lamp(c, lx, ly, pl.moto ? T.t("KASK", "HELMET") : T.t("KEMER", "BELT"), pl.belt ? 0x5537474F : 0xFFFF5252);
+        lx = lamp(c, lx, ly, pl.moto ? T.t("SEHPA", "STAND") : "(P)", pl.handbrake ? 0xFFFF5252 : 0x5537474F);
+        lx = lamp(c, lx, ly, pl.highBeam ? T.t("UZUN", "HIGH") : T.t("FAR", "LIGHTS"), pl.highBeam ? 0xFF448AFF : pl.lowBeam ? 0xFF00E676 : 0x5537474F);
+        if (!pl.engineOn) lamp(c, lx, ly, T.t("MOTOR", "ENGINE"), 0xFFFFB300);
     }
 
-    private void lamp(Canvas c, float x, float y, String s, int color) {
-        text(c, s, x, y, u * 1.9f, color, Paint.Align.CENTER);
+    /** Draws a warning lamp label at x (left edge) and returns where the next one starts. */
+    private float lamp(Canvas c, float x, float y, String s, int color) {
+        text(c, s, x, y, u * 1.7f, color, Paint.Align.LEFT);
+        return x + tp.measureText(s) + u * 1.2f;
     }
 
     private void tri(Canvas c, float x, float y, float s, boolean left, int color) {
@@ -610,10 +657,12 @@ public final class HudView extends View {
             if (b.id == B_CLUTCH && !pl.manual) continue;
             if (b.id == B_STALK) { stalk(c, b, pl, blink); continue; }
             switch (b.id) {
-                case B_GAS: Icons.pedal(c, b.r, b.down, 0xFF43A047, u); continue;
-                case B_BRAKE: Icons.pedal(c, b.r, b.down, 0xFFE53935, u); continue;
-                case B_CLUTCH: Icons.pedal(c, b.r, b.down, 0xFF90A4AE, u); continue;
+                case B_GAS: Icons.pedal(c, b.r, b.down, 0xFF43A047, u); if (pl.moto) label(c, b, T.t("GAZ", "THROTTLE")); continue;
+                case B_BRAKE: Icons.pedal(c, b.r, b.down, 0xFFE53935, u); if (pl.moto) label(c, b, T.t("ARKA FREN", "REAR BRAKE")); continue;
+                case B_FBRAKE: Icons.pedal(c, b.r, b.down, 0xFFFF7043, u); label(c, b, T.t("ÖN FREN", "FRONT BRAKE")); continue;
+                case B_CLUTCH: Icons.pedal(c, b.r, b.down, 0xFF90A4AE, u); if (pl.moto) label(c, b, T.t("DEBRİYAJ", "CLUTCH")); continue;
                 case B_GEARBOX:
+                    if (pl.moto) { motoShifter(c, b.r, pl); continue; }
                     if (pl.manual) Icons.manualGate(c, b.r, pl.gear, u, gateX, gateY);
                     else Icons.autoGate(c, b.r, pl.gear, u, gateY);
                     continue;
@@ -626,9 +675,9 @@ public final class HudView extends View {
                 case B_HAZARD: icon = Icons.HAZARD; ic = pl.signal == Vehicle.SIG_HAZARD ? (blink ? 0xFFFF1744 : 0xFF7F0000) : 0xFFFF8A80; break;
                 case B_MIRROR: icon = Icons.MIRROR; if (world.mirrorFlash > 0) { bg = 0xEEFFA000; ic = 0xFF101418; } break;
                 case B_HORN: icon = Icons.HORN; break;
-                case B_BELT: icon = Icons.BELT; ic = pl.belt ? 0xFF69F0AE : (check || blink ? 0xFFFF5252 : 0xFF8A2C2C); break;
+                case B_BELT: icon = pl.moto ? Icons.HELMET : Icons.BELT; ic = pl.belt ? 0xFF69F0AE : (check || blink ? 0xFFFF5252 : 0xFF8A2C2C); break;
                 case B_ENGINE: icon = Icons.ENGINE; ic = pl.engineOn ? 0xFF69F0AE : 0xFFFFB300; break;
-                case B_HANDBRAKE: icon = Icons.HANDBRAKE; ic = pl.handbrake ? 0xFFFF5252 : 0xFF78909C; break;
+                case B_HANDBRAKE: icon = pl.moto ? Icons.STAND : Icons.HANDBRAKE; ic = pl.handbrake ? 0xFFFF5252 : 0xFF78909C; break;
                 case B_LOW: icon = Icons.LOW_BEAM; ic = pl.lowBeam ? 0xFF69F0AE : 0xFF78909C; break;
                 case B_HIGH: icon = Icons.HIGH_BEAM; ic = pl.highBeam ? 0xFF448AFF : 0xFF78909C; break;
                 case B_PAUSE: icon = Icons.PAUSE; break;
@@ -658,11 +707,36 @@ public final class HudView extends View {
         }
     }
 
+    private void label(Canvas c, Btn b, String s) {
+        text(c, s, b.r.centerX(), b.r.top - u * 1.2f, u * 2.0f, 0xDDFFFFFF, Paint.Align.CENTER);
+    }
+
+    /** Sequential motorcycle gearbox: 6-5-4-3-2-N-1 with up/down halves. */
+    private void motoShifter(Canvas c, RectF r, Player pl) {
+        panel(c, r, 0xA0101418, u * 1.6f);
+        String[] g = {"6", "5", "4", "3", "2", "N", "1"};
+        int[] val = {6, 5, 4, 3, 2, 0, 1};
+        float step = (r.height() - u * 9) / g.length;
+        for (int i = 0; i < g.length; i++) {
+            float y = r.top + u * 5 + step * (i + 0.75f);
+            boolean cur = pl.gear == val[i];
+            if (cur) { panel(c, new RectF(r.left + u * 2, y - step * 0.75f, r.right - u * 2, y + step * 0.25f), val[i] == 0 ? 0xFF2E7D32 : 0xFF1565C0, u); }
+            text(c, g[i], r.centerX(), y, u * (cur ? 2.8f : 2.2f), cur ? 0xFFFFFFFF : 0xFF90A4AE, Paint.Align.CENTER);
+        }
+        text(c, "▲", r.centerX(), r.top + u * 3.6f, u * 2.6f, 0xFF80DEEA, Paint.Align.CENTER);
+        text(c, "▼", r.centerX(), r.bottom - u * 1.4f, u * 2.6f, 0xFF80DEEA, Paint.Align.CENTER);
+    }
+
     private void checklist(Canvas c, int w, int h, Player pl) {
         RectF r = new RectF(w * 0.36f, u * 31, w * 0.36f + u * 52, u * 85);
         panel(c, r, 0xE6101820, u * 2);
         text(c, T.t("Kalkış Öncesi Kontroller", "Pre-drive Checks"), r.left + u * 3, r.top + u * 5, u * 3.2f, 0xFFFFD54F, Paint.Align.LEFT);
-        String[] items = T.en
+        String[] items = pl.moto ? (T.en
+                ? new String[]{"Put on gloves, jacket, pads, boots", "Adjust the mirrors", "Helmet on, chin strap fastened", "Start the engine in neutral",
+                "Fold the side stand", "Pull the clutch, shift to 1st", "Thumb switch left: left signal", "Mirror + shoulder check", "Ease the clutch, open the throttle"}
+                : new String[]{"Eldiven, mont, dizlik ve botu giy", "Aynaları ayarla", "Kaskı tak, çene kayışını bağla", "Boşta motoru çalıştır",
+                "Yan sehpayı kaldır", "Debriyajı çek, 1. vitese al", "Sinyal düğmesi sola: sol sinyal", "Ayna ve omuz kontrolü yap", "Debriyajı bırak, gaz ver: kalkış"})
+                : T.en
                 ? new String[]{"Adjust the seat", "Adjust the mirrors", "Fasten the seat belt", "Start the engine (gear P/N)",
                 "Release the handbrake", pl.manual ? "Clutch down, select 1st gear" : "Select D", "Stalk down: left signal", "Check the mirror (Mirror)", "Release brake / gas: move off"}
                 : new String[]{"Koltuğu ayarla", "Aynaları ayarla", "Emniyet kemerini tak", "Motoru çalıştır (vites P/N)",
@@ -677,14 +751,15 @@ public final class HudView extends View {
             if (ok[i]) text(c, "✓", r.left + u * 4, y - u * 0.1f, u * 2.4f, 0xFFFFFFFF, Paint.Align.CENTER);
             else text(c, String.valueOf(i + 1), r.left + u * 4, y - u * 0.1f, u * 2f, 0xFFFFFFFF, Paint.Align.CENTER);
             text(c, items[i], r.left + u * 7.5f, y, u * 2.6f, ok[i] ? 0xFFA5D6A7 : 0xFFECEFF1, Paint.Align.LEFT);
-            int[] hintIcons = {0, 0, Icons.BELT, Icons.ENGINE, Icons.HANDBRAKE, 0, Icons.SIGNAL_L, Icons.MIRROR, 0};
+            int[] hintIcons = pl.moto ? new int[]{0, 0, Icons.HELMET, Icons.ENGINE, Icons.STAND, 0, Icons.SIGNAL_L, Icons.MIRROR, 0}
+                    : new int[]{0, 0, Icons.BELT, Icons.ENGINE, Icons.HANDBRAKE, 0, Icons.SIGNAL_L, Icons.MIRROR, 0};
             if (hintIcons[i] != 0) Icons.draw(c, hintIcons[i], r.right - u * 8.5f, y - u * 1f, u * 3.6f, ok[i] ? 0xFF69F0AE : 0xFFB0BEC5);
             y += u * 5.6f;
         }
         Btn seat = get(B_SEAT), mir = get(B_MIRRORS);
         seat.r.set(r.right - u * 14, r.top + u * 7, r.right - u * 3, r.top + u * 11.6f);
         mir.r.set(r.right - u * 14, r.top + u * 12.6f, r.right - u * 3, r.top + u * 17.2f);
-        if (!pl.seatSet) { panel(c, seat.r, 0xEE1565C0, u); Icons.draw(c, Icons.SEAT, seat.r.centerX(), seat.r.centerY(), seat.r.height() * 0.7f, 0xFFFFFFFF); }
+        if (!pl.seatSet) { panel(c, seat.r, 0xEE1565C0, u); Icons.draw(c, pl.moto ? Icons.GLOVE : Icons.SEAT, seat.r.centerX(), seat.r.centerY(), seat.r.height() * 0.7f, 0xFFFFFFFF); }
         if (!pl.mirrorsSet) { panel(c, mir.r, 0xEE1565C0, u); Icons.draw(c, Icons.MIRROR, mir.r.centerX(), mir.r.centerY(), mir.r.height() * 0.7f, 0xFFFFFFFF); }
     }
 
@@ -727,6 +802,21 @@ public final class HudView extends View {
         int green = on && blink ? 0xFF00E676 : 0xFF2E7D32;
         // faint touch area
         panel(c, r, b.down ? 0x40FFFFFF : 0x22000000, u * 2);
+        if (pl.moto) {
+            // left-hand thumb switch: slide left / right, push (tap) to cancel
+            RectF pill = new RectF(r.left + u * 2.5f, r.centerY() - u * 2.4f, r.right - u * 2.5f, r.centerY() + u * 2.4f);
+            panel(c, pill, 0xFF1C2127, u * 2.4f);
+            float off = state == Vehicle.SIG_RIGHT ? 1 : state == Vehicle.SIG_LEFT ? -1 : 0;
+            if (stalkPointer >= 0 && !stalkActed) off += Math.max(-0.6f, Math.min(0.6f, stalkDrag / u * -0.12f));
+            float kx = pill.centerX() + off * (pill.width() / 2 - u * 3);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFB0BEC5);
+            c.drawRoundRect(new RectF(kx - u * 2.6f, pill.top + u * 0.5f, kx + u * 2.6f, pill.bottom - u * 0.5f), u * 1.4f, u * 1.4f, p);
+            Icons.draw(c, Icons.SIGNAL_L, r.left + u * 3.6f, r.top + u * 2.6f, u * 2.8f, state == Vehicle.SIG_LEFT ? green : 0x99B0BEC5);
+            Icons.draw(c, Icons.SIGNAL_R, r.right - u * 3.6f, r.top + u * 2.6f, u * 2.8f, state == Vehicle.SIG_RIGHT ? green : 0x99B0BEC5);
+            text(c, T.t("SİNYAL · bas: iptal", "SIGNAL · tap: cancel"), r.centerX(), pl.moto ? r.top - u * 0.6f : r.bottom - u * 0.8f, u * 1.6f, 0xAAFFFFFF, Paint.Align.CENTER);
+            return;
+        }
         if (renderer.camMode == GameRenderer.CAM_COCKPIT) {
             // in the cockpit the real 3D stalk behind the wheel is the lever; show only the directions
             Icons.draw(c, Icons.SIGNAL_R, r.centerX(), r.top + u * 3.4f, u * 3.2f, state == Vehicle.SIG_RIGHT ? green : 0x99B0BEC5);

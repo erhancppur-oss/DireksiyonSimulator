@@ -17,7 +17,7 @@ public final class SoundEngine {
     // parameters written by the game
     public volatile float rpm;            // 0 = engine off
     public volatile float load;           // throttle 0..1
-    public volatile boolean electric;
+    public volatile boolean electric, moto;
     public volatile boolean indicator;    // relay active
     public volatile boolean horn;
     public volatile float siren;          // 0..1 volume (distance based)
@@ -84,7 +84,7 @@ public final class SoundEngine {
                         s += (float) Math.sin(ph1) * 0.05f * (0.3f + load);
                     } else {
                         // 4-cylinder firing frequency = rpm/60*2
-                        double f = curRpm / 60.0 * 2.0;
+                        double f = moto ? curRpm / 60.0 * 0.9 : curRpm / 60.0 * 2.0;
                         ph1 += 2 * Math.PI * f * dt;
                         ph2 += 2 * Math.PI * f * 0.5 * dt;
                         ph3 += 2 * Math.PI * f * 2.0 * dt;

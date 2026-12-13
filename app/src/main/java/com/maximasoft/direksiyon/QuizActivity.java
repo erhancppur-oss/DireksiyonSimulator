@@ -20,19 +20,27 @@ public class QuizActivity extends Screen {
     private final ArrayList<Questions.Q> qs = new ArrayList<>();
     private int idx, correct;
     private LinearLayout body;
-    private boolean answered;
+    private boolean answered, moto;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        root.addView(Ui.header(this, T.t("Teori Soruları (e-Sınav tarzı)", "Theory Quiz (Turkish e-exam style)")));
+        moto = getIntent().getBooleanExtra("moto", false);
+        root.addView(Ui.header(this, moto ? T.t("A2 Motosiklet Teori Soruları", "A2 Motorcycle Theory Quiz") : T.t("Teori Soruları (e-Sınav tarzı)", "Theory Quiz (Turkish e-exam style)")));
         ScrollView sv = new ScrollView(this);
         body = Ui.vbox(this);
         body.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 18), Ui.dp(this, 12));
         sv.addView(body);
         root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         addBanner();
-        Collections.addAll(qs, Questions.ALL);
+        if (moto) {
+            // A2: the motorcycle questions plus a few general traffic questions
+            ArrayList<Questions.Q> gen = new ArrayList<>();
+            Collections.addAll(gen, Questions.ALL);
+            Collections.shuffle(gen);
+            Collections.addAll(qs, Questions.MOTO);
+            for (int i = 0; qs.size() < 20 && i < gen.size(); i++) qs.add(gen.get(i));
+        } else Collections.addAll(qs, Questions.ALL);
         Collections.shuffle(qs);
         while (qs.size() > 20) qs.remove(qs.size() - 1);
         show();
@@ -84,7 +92,7 @@ public class QuizActivity extends Screen {
     }
 
     private void finishQuiz() {
-        Prefs.setQuizBest(correct);
+        if (moto) Prefs.setQuizBestA2(correct); else Prefs.setQuizBest(correct);
         int score = correct * 100 / qs.size();
         body.addView(Ui.text(this, score >= 70 ? T.t("🎉 Tebrikler!", "🎉 Well done!") : T.t("Biraz daha çalışmalısınız", "A little more practice needed"), 24, score >= 70 ? 0xFF69F0AE : 0xFFFFB74D, true));
         body.addView(Ui.text(this, correct + " / " + qs.size() + T.t(" doğru  ·  ", " correct  ·  ") + score + T.t(" puan. e-Sınavda geçme notu 70'tir.", " points. The pass mark in the Turkish e-exam is 70."), 16, Ui.TEXT, false));

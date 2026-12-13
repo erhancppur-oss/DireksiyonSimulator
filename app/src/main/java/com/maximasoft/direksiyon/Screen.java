@@ -28,7 +28,11 @@ public abstract class Screen extends AppCompatActivity {
     }
 
     /** Call after adding the content views. */
+    /** Debug builds only: hide banners while taking store screenshots ("shots" extra on MainActivity). */
+    public static boolean shots;
+
     protected void addBanner() {
+        if (BuildConfig.DEBUG && shots) return;
         bannerBox = new FrameLayout(this);
         bannerBox.setBackgroundColor(0xFF0B1620);
         root.addView(bannerBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

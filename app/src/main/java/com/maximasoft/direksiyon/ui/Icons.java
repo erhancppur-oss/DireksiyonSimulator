@@ -12,7 +12,8 @@ import android.graphics.Typeface;
 /** Vector icons (ISO-style dashboard symbols), pedals and gear selectors drawn with Canvas. */
 public final class Icons {
     public static final int SIGNAL_L = 1, SIGNAL_R = 2, MIRROR = 3, HORN = 4, BELT = 5, ENGINE = 6, HANDBRAKE = 7,
-            LOW_BEAM = 8, HIGH_BEAM = 9, HAZARD = 10, CAMERA = 11, PAUSE = 12, STEER_L = 13, STEER_R = 14, SEAT = 15;
+            LOW_BEAM = 8, HIGH_BEAM = 9, HAZARD = 10, CAMERA = 11, PAUSE = 12, STEER_L = 13, STEER_R = 14, SEAT = 15,
+            HELMET = 16, STAND = 17, GLOVE = 18;
 
     private static final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -220,6 +221,47 @@ public final class Icons {
                 c.drawLine(x + h * 0.4f, y - h * 0.4f, x + h * 0.9f, y - h * 0.4f, p);
                 c.drawLine(x + h * 0.75f, y - h * 0.55f, x + h * 0.9f, y - h * 0.4f, p);
                 c.drawLine(x + h * 0.75f, y - h * 0.25f, x + h * 0.9f, y - h * 0.4f, p);
+                break;
+            }
+            case HELMET: {
+                // full-face helmet seen from the side, visor and chin bar
+                fill(color);
+                Path a = new Path();
+                a.moveTo(x - h * 0.85f, y + h * 0.55f);
+                a.cubicTo(x - h * 1.0f, y - h * 0.6f, x - h * 0.2f, y - h * 1.0f, x + h * 0.35f, y - h * 0.85f);
+                a.cubicTo(x + h * 0.85f, y - h * 0.7f, x + h * 0.95f, y - h * 0.1f, x + h * 0.9f, y + h * 0.3f);
+                a.lineTo(x + h * 0.55f, y + h * 0.75f);
+                a.lineTo(x - h * 0.6f, y + h * 0.75f);
+                a.close();
+                c.drawPath(a, p);
+                fill(0xFF101418);
+                Path v = new Path();
+                v.moveTo(x - h * 0.05f, y - h * 0.35f);
+                v.lineTo(x + h * 0.85f, y - h * 0.3f);
+                v.lineTo(x + h * 0.82f, y + h * 0.1f);
+                v.lineTo(x + h * 0.05f, y + h * 0.08f);
+                v.close();
+                c.drawPath(v, p);
+                break;
+            }
+            case STAND: {
+                // side stand: wheel + leg touching the ground
+                stroke(color, s * 0.08f);
+                c.drawCircle(x - h * 0.45f, y - h * 0.15f, h * 0.38f, p);
+                c.drawLine(x - h * 0.1f, y - h * 0.3f, x + h * 0.55f, y + h * 0.75f, p);
+                c.drawLine(x + h * 0.35f, y + h * 0.75f, x + h * 0.8f, y + h * 0.75f, p);
+                c.drawLine(x - h * 0.95f, y + h * 0.9f, x + h * 0.95f, y + h * 0.9f, p);
+                break;
+            }
+            case GLOVE: {
+                fill(color);
+                RectF palm = new RectF(x - h * 0.55f, y - h * 0.15f, x + h * 0.45f, y + h * 0.85f);
+                c.drawRoundRect(palm, h * 0.25f, h * 0.25f, p);
+                for (int i = 0; i < 4; i++) {
+                    float fx = x - h * 0.45f + i * h * 0.26f;
+                    c.drawRoundRect(new RectF(fx, y - h * 0.85f + (i == 0 || i == 3 ? h * 0.15f : 0), fx + h * 0.2f, y), h * 0.1f, h * 0.1f, p);
+                }
+                c.drawRoundRect(new RectF(x + h * 0.35f, y - h * 0.1f, x + h * 0.85f, y + h * 0.2f), h * 0.12f, h * 0.12f, p);
                 break;
             }
             default:

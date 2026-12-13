@@ -109,7 +109,8 @@ public final class World {
         player.color = carColor;
         player.accel = spec.accel;
         player.topSpeed = spec.top;
-        player.manual = manual && carModel != CarSpec.EV;
+        player.manual = manual && carModel != CarSpec.EV || carModel == CarSpec.MOTO;
+        player.moto = carModel == CarSpec.MOTO;
 
         Path[] ls = net.lanesFrom(lesson.start[0], lesson.start[1], lesson.start[2], lesson.start[3]);
         Path lane = ls[lesson.startInnerLane ? 0 : ls.length - 1];
@@ -168,7 +169,11 @@ public final class World {
             return;
         }
         handleSteer();
-        if (p.physics(dt)) addViolation(Rule.STALL, "");
+        if (p.physics(dt)) {
+            if (p.moto && p.handbrake) say("Yan sehpa açıkken vitese takınca güvenlik şalteri motoru durdurur. Sehpayı kaldırın.",
+                    "With the side stand down, engaging a gear cuts the engine. Fold the stand.", SAY_HINT);
+            else addViolation(Rule.STALL, "");
+        }
         p.updateLateral(dt);
         if (p.atCurb && Math.abs(p.lat - CURB) > 0.02f && p.latTarget == 0) p.atCurb = false;
 
@@ -343,8 +348,21 @@ public final class World {
         post(() -> { player.sinceMirror = 0; mirrorFlash = 1.2f; });
     }
 
-    public void cmdBelt() { post(() -> { player.belt = !player.belt; say(player.belt ? "Emniyet kemeri takıldı." : "Emniyet kemeri çıkarıldı.", player.belt ? "Seat belt fastened." : "Seat belt unfastened.", SAY_INFO); }); }
-    public void cmdSeat() { post(() -> { player.seatSet = true; say("Koltuk ayarlandı.", "Seat adjusted.", SAY_INFO); }); }
+    public void cmdBelt() {
+        post(() -> {
+            player.belt = !player.belt;
+            if (player.moto) say(player.belt ? "Kask takıldı, çene kayışı bağlandı. Kask kamerası kayıtta." : "Kask çıkarıldı.",
+                    player.belt ? "Helmet on, chin strap fastened. Helmet camera recording." : "Helmet removed.", SAY_INFO);
+            else say(player.belt ? "Emniyet kemeri takıldı." : "Emniyet kemeri çıkarıldı.", player.belt ? "Seat belt fastened." : "Seat belt unfastened.", SAY_INFO);
+        });
+    }
+    public void cmdSeat() {
+        post(() -> {
+            player.seatSet = true;
+            if (player.moto) say("Eldiven, mont, dizlik, dirseklik ve bot giyildi.", "Gloves, jacket, knee and elbow pads and boots on.", SAY_INFO);
+            else say("Koltuk ayarlandı.", "Seat adjusted.", SAY_INFO);
+        });
+    }
     public void cmdMirrors() { post(() -> { player.mirrorsSet = true; player.sinceMirror = 0; mirrorFlash = 1.2f; say("Aynalar ayarlandı.", "Mirrors adjusted.", SAY_INFO); }); }
 
     public void cmdEngine() {
@@ -370,7 +388,10 @@ public final class World {
     public void cmdHandbrake() {
         post(() -> {
             player.handbrake = !player.handbrake;
-            say(player.handbrake ? "El freni çekildi." : "El freni indirildi.", player.handbrake ? "Handbrake on." : "Handbrake released.", SAY_INFO);
+            if (player.moto) {
+                if (player.handbrake && Math.abs(player.v) > 0.3f) { player.handbrake = false; say("Yan sehpa motosiklet dururken açılır.", "Only lower the side stand when stopped.", SAY_HINT); return; }
+                say(player.handbrake ? "Yan sehpa açıldı." : "Yan sehpa kaldırıldı.", player.handbrake ? "Side stand down." : "Side stand up.", SAY_INFO);
+            } else say(player.handbrake ? "El freni çekildi." : "El freni indirildi.", player.handbrake ? "Handbrake on." : "Handbrake released.", SAY_INFO);
         });
     }
 
@@ -481,8 +502,8 @@ public final class World {
 
         // preparation
         if (Math.abs(p.v) > 0.8f) {
-            if (!p.belt && first("belt")) addViolation(Rule.NO_BELT, "");
-            if (p.handbrake && first("hb" + (int) (time / 20))) addViolation(Rule.HANDBRAKE_ON, "");
+            if (!p.belt && first("belt")) addViolation(p.moto ? Rule.NO_HELMET : Rule.NO_BELT, "");
+            if (p.handbrake && first("hb" + (int) (time / 20))) addViolation(p.moto ? Rule.SIDESTAND : Rule.HANDBRAKE_ON, "");
         }
 
         // speed
@@ -757,7 +778,7 @@ public final class World {
         movedOnce = true;
         Player p = player;
         if (!lesson.ready) {
-            if (!p.seatSet) addViolation(Rule.NO_SEAT, "");
+            if (!p.seatSet) addViolation(p.moto ? Rule.NO_GEAR : Rule.NO_SEAT, "");
             if (!p.mirrorsSet) addViolation(Rule.NO_MIRROR_SETUP, "");
         }
         if (p.atCurb && pullOutChecked < 2) {
@@ -1066,10 +1087,13 @@ public final class World {
                     if (!parkJudged) {
                         parkJudged = true;
                         judgeParkSpot();
-                        say("Şimdi el frenini çekin, vitesi " + (p.manual ? "boşa" : "P konumuna") + " alın ve motoru durdurun.",
+                        if (p.moto) say("Şimdi boş vitese alın, motoru durdurun ve yan sehpayı açın.",
+                                "Now select neutral, switch off the engine and lower the side stand.", SAY_INSTR);
+                        else say("Şimdi el frenini çekin, vitesi " + (p.manual ? "boşa" : "P konumuna") + " alın ve motoru durdurun.",
                                 "Now apply the handbrake, select " + (p.manual ? "neutral" : "P") + " and switch off the engine.", SAY_INSTR);
                     }
-                    boolean secured = p.handbrake && (p.manual ? (p.gear == 0 || p.gear == 1 || p.gear == -1) : p.gear == 0);
+                    boolean secured = p.moto ? (p.gear == 0 && !p.engineOn && p.handbrake) || (p.gear == 0 && p.handbrake)
+                            : p.handbrake && (p.manual ? (p.gear == 0 || p.gear == 1 || p.gear == -1) : p.gear == 0);
                     if (secured && (!p.engineOn || curbTime > 12f)) {
                         if (p.engineOn && first("eng")) addViolation(Rule.PARK_INCOMPLETE, "Motor durdurulmadı.", "The engine was not switched off.");
                         if (lesson.exam) say("Park tamamlandı. Sınav bitti.", "Parking complete. The exam is over.", SAY_INFO);

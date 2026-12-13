@@ -238,4 +238,115 @@ public final class Questions {
                             o("No parking", "No entry (for vehicles)", "Bus stop", "Main road"),
                             "The no-entry sign is placed at the exit of a one-way street; vehicles may not enter."),
     };
+
+    /** A2 motorcycle questions (licence class, protective gear, braking, cornering, visibility). */
+    public static final Q[] MOTO = {
+            new Q(-1, "A2 sınıfı sürücü belgesi hangi motosikletleri kullanma hakkı verir?",
+                    o("Silindir hacmi 125 cm³'e kadar olanları", "Gücü 35 kW'ı ve güç/ağırlık oranı 0,2 kW/kg'ı geçmeyenleri", "Her güçteki motosikleti", "Yalnız motorlu bisikletleri"), 1,
+                    "A2 sınıfı: gücü 35 kW'ı, güç/ağırlık oranı 0,2 kW/kg'ı geçmeyen motosikletler. 125 cm³'e kadar olanlar A1, sınırsız güç A sınıfıdır.")
+                    .en("Which motorcycles may a class A2 licence holder ride?",
+                            o("Up to 125 cc", "Up to 35 kW with a power-to-weight ratio of at most 0.2 kW/kg", "Motorcycles of any power", "Only mopeds"),
+                            "Class A2: up to 35 kW and 0.2 kW/kg. Up to 125 cc is A1; unlimited power is class A."),
+            new Q(-1, "A2 sınıfı sürücü belgesi alabilmek için en az kaç yaşını doldurmuş olmak gerekir?",
+                    o("16", "17", "18", "24"), 2,
+                    "A2 sınıfı için 18 yaşını doldurmuş olmak gerekir.")
+                    .en("What is the minimum age for a class A2 licence in Türkiye?",
+                            o("16", "17", "18", "24"), "You must be at least 18 for class A2."),
+            new Q(-1, "Motosiklet sürücüsü ve yolcusu için koruma başlığı (kask) kullanımıyla ilgili hangisi doğrudur?",
+                    o("Yalnız şehirlerarası yolda zorunludur", "Sürücü ve yolcu için zorunludur", "Yalnız sürücü için zorunludur", "Hız 50 km/s'i geçerse zorunludur"), 1,
+                    "Karayolları Trafik Kanunu'na göre motosiklet sürücüsü ve yolcusu kask takmak zorundadır.")
+                    .en("Which is true about helmets for motorcyclists in Türkiye?",
+                            o("Only on intercity roads", "Compulsory for both rider and passenger", "Compulsory for the rider only", "Only above 50 km/h"),
+                            "Turkish traffic law requires both the rider and the passenger to wear a helmet."),
+            new Q(-1, "Kask için doğru olan hangisidir?",
+                    o("Çene kayışı bağlanmadan da korur", "Standarda uygun olmalı, başa tam oturmalı ve çene kayışı bağlı olmalıdır", "Bir kez düşmüş kask her zaman kullanılabilir", "Büyük kask daha güvenlidir"), 1,
+                    "Kask standarda uygun ve başa tam oturan ölçüde olmalı, çene kayışı mutlaka bağlanmalıdır. Darbe almış kask değiştirilmelidir.")
+                    .en("Which is true about a helmet?",
+                            o("It protects even with the chin strap undone", "It must be approved, fit snugly and have the chin strap fastened", "A helmet that has been dropped hard is always fine", "A larger helmet is safer"),
+                            "An approved, snug-fitting helmet with the strap fastened; replace a helmet after an impact."),
+            new Q(-1, "Kuru ve düz yolda motosikleti en kısa mesafede durdurmak için ne yapılmalıdır?",
+                    o("Yalnız arka fren kullanılmalı", "Yalnız ön fren kullanılmalı", "Ön ve arka fren birlikte, ön fren daha kuvvetli kullanılmalı", "Debriyaj bırakılıp motor freni beklenmeli"), 2,
+                    "Frenlemede ağırlık öne kayar; durma gücünün büyük kısmını ön fren sağlar. İki fren birlikte, kademeli olarak kullanılır.")
+                    .en("How do you stop a motorcycle in the shortest distance on a dry, straight road?",
+                            o("Rear brake only", "Front brake only", "Both brakes together, the front one harder", "Release the clutch and wait for engine braking"),
+                            "Weight shifts forward under braking, so the front brake does most of the work. Use both brakes progressively."),
+            new Q(-1, "Viraj içinde ani ve sert fren yapmak neden tehlikelidir?",
+                    o("Motor stop eder", "Lastiğin yol tutuşu zaten yanal kuvvetle paylaşıldığı için kayma ve düşme riski artar", "Fren balataları ısınır", "Hiçbir sakıncası yoktur"), 1,
+                    "Yatışta lastiğin tutunması virajı almak için kullanılır; sert fren kaymaya yol açabilir. Hız virajdan önce, düz giderken düşürülür.")
+                    .en("Why is hard braking in the middle of a bend dangerous?",
+                            o("The engine stalls", "The tyre's grip is already used for cornering, so it may slide and the bike can fall", "The brake pads get hot", "It is not dangerous"),
+                            "Leaned over, the grip is used for turning; hard braking can make the tyre slide. Slow down before the bend, upright."),
+            new Q(-1, "Virajda motosikletli bakışını nereye yöneltmelidir?",
+                    o("Ön tekerleğin hemen önüne", "Virajın çıkışına, gitmek istediği yöne", "Göstergelere", "Yolun kenarındaki engellere"), 1,
+                    "Motosiklet bakılan yöne gider. Bakış virajın çıkışına çevrilir; slalom ve sekiz çizmede de bakış bir sonraki noktaya verilir.")
+                    .en("Where should a rider look in a bend?",
+                            o("Just in front of the front wheel", "Through the bend towards the exit", "At the instruments", "At obstacles by the road"),
+                            "The bike goes where you look: look through the bend (and at the next cone in the slalom)."),
+            new Q(-1, "Kavşaklarda motosikletlilerin en sık karıştığı kaza türü hangisidir?",
+                    o("Arkadan çarpma", "Karşıdan gelip sola dönen aracın motosikleti görmemesi", "Geri manevra", "Park hâlindeki araca çarpma"), 1,
+                    "Motosiklet küçük olduğu için hızı ve mesafesi kolay tahmin edilemez. Kavşağa yaklaşırken yavaşlayın ve görünür olun.")
+                    .en("Which crash is the most common for motorcyclists at junctions?",
+                            o("Rear-end collisions", "An oncoming car turning left that does not see the motorcycle", "Reversing", "Hitting a parked car"),
+                            "A small motorcycle is hard to judge. Slow down at junctions and make yourself visible."),
+            new Q(-1, "Motosikletin görünürlüğünü artırmak için hangisi yapılır?",
+                    o("Koyu renk kıyafet giyilir", "Kısa huzmeli far yakılır, açık renkli ve reflektörlü giysi tercih edilir", "Sürekli korna çalınır", "Büyük araçların kör noktasında gidilir"), 1,
+                    "Gündüz de kısa farlar ve açık renkli, reflektörlü giysi motosikletin fark edilmesini kolaylaştırır. Kör noktalarda kalınmaz.")
+                    .en("How can a rider be more visible?",
+                            o("Wear dark clothes", "Use dipped headlights and bright, reflective clothing", "Sound the horn all the time", "Ride in the blind spot of large vehicles"),
+                            "Dipped lights in daytime and bright reflective clothing help; stay out of blind spots."),
+            new Q(-1, "Yağışlı havada motosiklet sürerken hangisi özellikle kaygandır?",
+                    o("Kuru asfalt", "Yol çizgileri, rögar kapakları ve raylar", "Toprak yol kenarı", "Yeni asfalt değildir"), 1,
+                    "Islak boya, metal kapak ve raylar çok kaygandır; bunların üzerinde fren yapılmaz ve yatılmaz. Hız düşürülür, takip mesafesi artırılır.")
+                    .en("Riding in the rain, what is especially slippery?",
+                            o("Dry asphalt", "Road markings, manhole covers and rails", "The verge", "Nothing"),
+                            "Wet paint, metal covers and rails are very slippery: do not brake or lean on them."),
+            new Q(-1, "Motosiklet sürerken hangisi uygun ayakkabıdır?",
+                    o("Terlik", "Sandalet", "Bilekleri kapatan bot", "Topuklu ayakkabı"), 2,
+                    "Sınava ve sürüşe bilekleri koruyan, kaymayan tabanlı botla çıkılır. Eldiven, mont, dizlik ve dirseklik de giyilir.")
+                    .en("Which footwear is right for riding?",
+                            o("Slippers", "Sandals", "Boots that cover the ankles", "High heels"),
+                            "Ride (and take the test) in boots covering the ankles, with gloves, jacket and pads."),
+            new Q(-1, "Kalkıştan önce yan sehpa için ne yapılmalıdır?",
+                    o("Açık bırakılabilir", "Tamamen kaldırılmalıdır", "Yarı açık olmalıdır", "Yalnız yokuşta kaldırılır"), 1,
+                    "Açık sehpa virajda yere değip düşmeye neden olur. Çoğu motosiklette sehpa açıkken vitese takınca motor durur.")
+                    .en("What do you do with the side stand before moving off?",
+                            o("It may stay down", "Fold it up completely", "Leave it half down", "Fold it only on hills"),
+                            "A lowered stand can dig in on a bend; most bikes cut the engine if a gear is engaged with the stand down."),
+            new Q(-1, "Motosikletlerde sinyal düğmesiyle ilgili hangisi doğrudur?",
+                    o("Dönüşten sonra kendiliğinden kapanır", "Çoğunlukla kendiliğinden kapanmaz; manevradan sonra düğmeye basarak kapatılmalıdır", "Yalnız gece kullanılır", "Dönüşte sinyal gerekmez"), 1,
+                    "Açık unutulan sinyal diğer sürücüleri yanıltır. Dönüş veya şerit değişiminden sonra düğmeye basarak sinyali kapatın.")
+                    .en("Which is true about a motorcycle's indicator switch?",
+                            o("It cancels itself after the turn", "It usually does not cancel itself; press it after the manoeuvre", "It is only used at night", "No signal is needed to turn"),
+                            "A forgotten indicator misleads others: press the switch to cancel it after turning."),
+            new Q(-1, "Saatte 60 km hızla giden bir motosiklet, öndeki araçla en az kaç metre mesafe bırakmalıdır?",
+                    o("10 m", "20 m", "30 m", "60 m"), 2,
+                    "Yönetmeliğe göre takip mesafesi en az hızın km/s cinsinden değerinin yarısı kadar metredir: 60 km/s için 30 m.")
+                    .en("At 60 km/h, what is the minimum gap to the vehicle in front?",
+                            o("10 m", "20 m", "30 m", "60 m"),
+                            "The Turkish rule: at least half the speed (km/h) in metres, so 30 m at 60 km/h."),
+            new Q(-1, "Arka tekerlek frenlemede kilitlenip kaymaya başlarsa (ABS yoksa) ne yapılmalıdır?",
+                    o("Arka frene daha çok basılmalı", "Arka fren hafifçe bırakılıp kontrollü olarak yeniden uygulanmalı", "Debriyaj bırakılmalı", "Gidon sert çevrilmeli"), 1,
+                    "Kilitlenen tekerlek yönlendirme ve tutunmayı kaybeder. Fren gevşetilip tekerleğin dönmesi sağlanır, sonra kademeli fren yapılır.")
+                    .en("If the rear wheel locks and slides (no ABS), what should you do?",
+                            o("Press the rear brake harder", "Ease off the rear brake and reapply it progressively", "Release the clutch", "Turn the handlebar sharply"),
+                            "A locked wheel loses grip; let it turn again, then brake progressively."),
+            new Q(-1, "Motosiklette yolcu taşımayla ilgili hangisi doğrudur?",
+                    o("Yolcu, sürücünün önüne oturabilir", "Tescil belgesinde belirtilenden fazla kişi taşınamaz; yolcu da kask takar", "Yolcu kask takmayabilir", "Çocuk yolcu ayakta durabilir"), 1,
+                    "Motosiklette tescilde belirtilen sayıdan fazla kişi taşınmaz. Yolcu sürücünün arkasında, ayakları basamaklarda oturur ve kask takar.")
+                    .en("Which is true about carrying a passenger?",
+                            o("The passenger may sit in front of the rider", "No more people than registered; the passenger wears a helmet too", "The passenger needs no helmet", "A child may stand"),
+                            "Carry no more than registered; the passenger sits behind the rider on the footrests and wears a helmet."),
+            new Q(-1, "Hangisi otoyola giremez?",
+                    o("A2 sınıfı motosiklet", "Otomobil", "Motorlu bisiklet", "Otobüs"), 2,
+                    "Motorlu bisikletler (mopedler) otoyola giremez; motosikletler otoyolda hız sınırına ve şerit kurallarına uyarak gidebilir.")
+                    .en("Which vehicle may not use a motorway in Türkiye?",
+                            o("An A2 motorcycle", "A car", "A moped", "A bus"),
+                            "Mopeds may not use motorways; motorcycles may, keeping to the limits and lane rules."),
+            new Q(-1, "Pist sınavında slalom ve sekiz çizerken ayağı yere koymak nasıl değerlendirilir?",
+                    o("Önemsizdir", "Dengenin kaybedildiğini gösterir ve manevra başarısız sayılır", "Puanı artırır", "Yalnız ilk denemede serbesttir"), 1,
+                    "Düşük hız manevralarında ayağı yere koymak, koniye çarpmak veya çizgi dışına çıkmak hatadır; pist bölümünü geçemeyen aday trafiğe çıkamaz.")
+                    .en("In the course test, what does putting a foot down in the slalom or figure of eight mean?",
+                            o("Nothing", "You lost balance: the manoeuvre fails", "Extra points", "It is allowed on the first try"),
+                            "A foot down, a cone hit or leaving the lines is a fault; failing the course means no road test."),
+    };
 }

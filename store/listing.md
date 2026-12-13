@@ -8,10 +8,18 @@ Gizlilik politikası: https://erhancppur-oss.github.io/DireksiyonSimulator/priva
 **Uygulama adı (≤30):** Direksiyon Sınavı Simülatörü
 
 **Kısa açıklama (≤80):**
-Türk trafik kurallarını 3D sürüşte öğren; hatalarını eğitmen sesli anlatsın.
+B otomobil ve A2 motosiklet ehliyeti: 3D sürüş, pist sınavı, sesli eğitmen.
 
 **Tam açıklama:**
-Direksiyon sınavına girmeden önce trafik kurallarını gerçekçi bir şehirde, güvenle ve tekrar tekrar deneyin. Direksiyon Sınavı Simülatörü, Türkiye trafik kurallarına göre hazırlanmış 3D bir sürüş eğitimi uygulamasıdır. Yaptığınız her hatayı sesli eğitmen anında söyler ve nedenini açıklar.
+Direksiyon sınavına girmeden önce trafik kurallarını gerçekçi bir şehirde, güvenle ve tekrar tekrar deneyin. Direksiyon Sınavı Simülatörü, Türkiye trafik kurallarına göre hazırlanmış 3D bir sürüş eğitimi uygulamasıdır. B sınıfı otomobil ve A2 sınıfı motosiklet ehliyetine hazırlar. Yaptığınız her hatayı sesli eğitmen anında söyler ve nedenini açıklar.
+
+🏍️ YENİ: A2 MOTOSİKLET EHLİYETİ
+• Pist sınavı: koruyucu donanım (kask, eldiven, mont, dizlik, dirseklik, bot) ve araç bilgisi sorularından sonra slalom (9 koni), sekiz çizme, denge çizgisi, U dönüşü, 40 km/s hızlanma ve durma, engelden kaçınma ve ani fren
+• Kask kamerası: virajda yatan, gidonu ve elleri gösteren sürücü gözü görünümü
+• Gerçekçi kumandalar: debriyaj kolu, ön ve arka fren, sıralı vites (1-N-2-3-4-5-6), yan sehpa, marş
+• Pist çalışması: her manevrayı ideal çizgi rehberiyle tek tek çalışın
+• A2 trafik dersleri ve trafik sınavı güzergâhları motosikletle
+• Motosiklete özel teori soruları ve A2 ehliyet rehberi (şartlar, sınav aşamaları ve ölçüleri, sık yapılan hatalar)
 
 🚗 KOLAY SÜRÜŞ, ZOR KURALLAR
 Araç şeridini kendisi takip eder; siz gaz ve fren pedalına, sinyale, aynaya, farlara, vitese ve geçiş hakkına odaklanırsınız. Amaç oyun oynamak değil, doğru alışkanlıkları kazanmaktır.
@@ -32,7 +40,7 @@ Hız sınırı, kırmızı ışık, kırmızı+sarı ışıkta kalkış, DUR lev
 Sinyalize ve sinyalsiz kavşaklar, dönel kavşak, okul ve hastane bölgesi, otobüs durağı, hemzemin geçit, yayalar, trafikteki diğer araçlar, gece modu, dikiz aynası ve 3 farklı kamera (araç arkası, kokpit, kuşbakışı).
 
 🚙 ARAÇ SEÇİMİ
-Hatchback, sedan, hafif ticari, SUV ve elektrikli otomobil; otomatik veya manuel vites; farklı renkler.
+Hatchback, sedan, hafif ticari, SUV ve elektrikli otomobil; otomatik veya manuel vites; farklı renkler. A2 modunda 35 kW sınıfı motosiklet.
 
 ❓ TEORİ SORULARI VE LEVHA REHBERİ
 e-Sınav tarzı sorularla kendinizi deneyin, trafik işaretlerini anlamlarıyla öğrenin.
@@ -43,4 +51,4 @@ e-Sınav tarzı sorularla kendinizi deneyin, trafik işaretlerini anlamlarıyla 
 - İkon: `store/icon-512.png`
 - Öne çıkan görsel: `store/feature-1024x500.png`
 - Telefon ekran görüntüleri: `store/screenshots/*.png` (2160×1080)
-- Yeniden üretmek için: `python tools/make_store_art.py store`
+- Yeniden üretmek için: `python tools/make_icon.py .` (ikon + mipmap) ve `python tools/make_store_art.py store`; ardından ikonu öne çıkan görsele basmak için `make_icon.py` yeniden çalıştırılabilir

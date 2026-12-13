@@ -140,6 +140,8 @@ public final class HudView extends View {
             set(B_BRAKE, w - u * 52, h - u * 18, w - u * 35, h - u * 4);
             set(B_GEARBOX, w - u * 30, h - u * 60, w - u * 15, h - u * 25);
             set(B_CLUTCH, u * 47, h - u * 21, u * 66, h - u * 3);
+            // automatic (scooter): no clutch, the rear brake lever sits at the left hand
+            if (!world.player.manual) set(B_BRAKE, u * 47, h - u * 21, u * 66, h - u * 3);
         }
         float bw = u * 12, gap = u * 1.4f, total = bw * 2 + gap;
         float x0 = w / 2f - total / 2 + (world.player.manual ? -u * 6 : 0);
@@ -316,6 +318,7 @@ public final class HudView extends View {
             case B_SEAT: world.cmdSeat(); break;
             case B_MIRRORS: world.cmdMirrors(); break;
             case B_GEARBOX: {
+                if (pl.moto && !pl.manual) { world.cmdGear(ty < b.r.centerY() ? 3 : 2); break; }
                 if (pl.moto) {
                     // sequential foot shifter: 1 - N - 2 - 3 - 4 - 5 - 6 (upper half = up, lower half = down)
                     int[] order = {1, 0, 2, 3, 4, 5, 6};
@@ -658,10 +661,11 @@ public final class HudView extends View {
             if (b.id == B_STALK) { stalk(c, b, pl, blink); continue; }
             switch (b.id) {
                 case B_GAS: Icons.pedal(c, b.r, b.down, 0xFF43A047, u); if (pl.moto) label(c, b, T.t("GAZ", "THROTTLE")); continue;
-                case B_BRAKE: Icons.pedal(c, b.r, b.down, 0xFFE53935, u); if (pl.moto) label(c, b, T.t("ARKA FREN", "REAR BRAKE")); continue;
+                case B_BRAKE: Icons.pedal(c, b.r, b.down, 0xFFE53935, u); if (pl.moto) label(c, b, pl.manual ? T.t("ARKA FREN", "REAR BRAKE") : T.t("ARKA FREN (sol el)", "REAR BRAKE (left)")); continue;
                 case B_FBRAKE: Icons.pedal(c, b.r, b.down, 0xFFFF7043, u); label(c, b, T.t("ÖN FREN", "FRONT BRAKE")); continue;
                 case B_CLUTCH: Icons.pedal(c, b.r, b.down, 0xFF90A4AE, u); if (pl.moto) label(c, b, T.t("DEBRİYAJ", "CLUTCH")); continue;
                 case B_GEARBOX:
+                    if (pl.moto && !pl.manual) { motoAuto(c, b.r, pl); continue; }
                     if (pl.moto) { motoShifter(c, b.r, pl); continue; }
                     if (pl.manual) Icons.manualGate(c, b.r, pl.gear, u, gateX, gateY);
                     else Icons.autoGate(c, b.r, pl.gear, u, gateY);
@@ -711,6 +715,21 @@ public final class HudView extends View {
         text(c, s, b.r.centerX(), b.r.top - u * 1.2f, u * 2.0f, 0xDDFFFFFF, Paint.Align.CENTER);
     }
 
+    /** Automatic motorcycle (CVT / DCT): a D / N switch. */
+    private void motoAuto(Canvas c, RectF r, Player pl) {
+        panel(c, r, 0xA0101418, u * 1.6f);
+        String[] g = {"D", "N"};
+        int[] val = {3, 2};
+        float hh = (r.height() - u * 4) / 2;
+        for (int i = 0; i < 2; i++) {
+            RectF k = new RectF(r.left + u * 2, r.top + u * 2 + i * hh, r.right - u * 2, r.top + u * 2 + (i + 1) * hh - u);
+            boolean cur = pl.gear == val[i];
+            if (cur) panel(c, k, i == 0 ? 0xFF1565C0 : 0xFF2E7D32, u);
+            text(c, g[i], k.centerX(), k.centerY() + u * 1.3f, u * (cur ? 4f : 3.2f), cur ? 0xFFFFFFFF : 0xFF90A4AE, Paint.Align.CENTER);
+        }
+        text(c, T.t("OTOMATİK", "AUTOMATIC"), r.centerX(), r.top - u * 1.2f, u * 2.0f, 0xDDFFFFFF, Paint.Align.CENTER);
+    }
+
     /** Sequential motorcycle gearbox: 6-5-4-3-2-N-1 with up/down halves. */
     private void motoShifter(Canvas c, RectF r, Player pl) {
         panel(c, r, 0xA0101418, u * 1.6f);
@@ -733,9 +752,9 @@ public final class HudView extends View {
         text(c, T.t("Kalkış Öncesi Kontroller", "Pre-drive Checks"), r.left + u * 3, r.top + u * 5, u * 3.2f, 0xFFFFD54F, Paint.Align.LEFT);
         String[] items = pl.moto ? (T.en
                 ? new String[]{"Put on gloves, jacket, pads, boots", "Adjust the mirrors", "Helmet on, chin strap fastened", "Start the engine in neutral",
-                "Fold the side stand", "Pull the clutch, shift to 1st", "Thumb switch left: left signal", "Mirror + shoulder check", "Ease the clutch, open the throttle"}
+                "Fold the side stand", pl.manual ? "Pull the clutch, shift to 1st" : "Select D (automatic)", "Thumb switch left: left signal", "Mirror + shoulder check", pl.manual ? "Ease the clutch, open the throttle" : "Release the brake, open the throttle"}
                 : new String[]{"Eldiven, mont, dizlik ve botu giy", "Aynaları ayarla", "Kaskı tak, çene kayışını bağla", "Boşta motoru çalıştır",
-                "Yan sehpayı kaldır", "Debriyajı çek, 1. vitese al", "Sinyal düğmesi sola: sol sinyal", "Ayna ve omuz kontrolü yap", "Debriyajı bırak, gaz ver: kalkış"})
+                "Yan sehpayı kaldır", pl.manual ? "Debriyajı çek, 1. vitese al" : "D konumunu seç (otomatik)", "Sinyal düğmesi sola: sol sinyal", "Ayna ve omuz kontrolü yap", pl.manual ? "Debriyajı bırak, gaz ver: kalkış" : "Freni bırak, gaz ver: kalkış"})
                 : T.en
                 ? new String[]{"Adjust the seat", "Adjust the mirrors", "Fasten the seat belt", "Start the engine (gear P/N)",
                 "Release the handbrake", pl.manual ? "Clutch down, select 1st gear" : "Select D", "Stalk down: left signal", "Check the mirror (Mirror)", "Release brake / gas: move off"}

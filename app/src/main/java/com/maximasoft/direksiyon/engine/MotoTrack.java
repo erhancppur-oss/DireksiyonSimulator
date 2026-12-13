@@ -71,7 +71,9 @@ public final class MotoTrack {
     // ---- bike ----
     public float x, y, heading, v;          // heading: 0 = north, + = clockwise
     public float lean, barAngle;            // degrees (render)
-    public int gear;                        // 0 = N, 1..6
+    public int gear;                        // 0 = N, 1..6 (automatic: 0 = N, 1 = D)
+    /** Automatic gearbox (scooter CVT / DCT): no clutch, no stalling, N / D only. */
+    public boolean auto;
     public boolean engineOn, standDown = true, helmet, gearOn, mirrors;
     public float rpm;
     public static final float WHEELBASE = 1.36f;
@@ -143,6 +145,7 @@ public final class MotoTrack {
                 say("Motor durduruldu.", "Engine off.", false);
                 return;
             }
+            if (auto && gear != 0) { say("Motoru çalıştırmak için N konumuna alın.", "Select N to start the engine.", true); return; }
             if (gear != 0 && !clutch) { say("Motoru çalıştırmak için boş vitese alın ya da debriyajı çekin.", "Select neutral or pull the clutch to start the engine.", true); return; }
             engineOn = true;
             say("Motor çalıştı.", "Engine started.", false);
@@ -159,6 +162,7 @@ public final class MotoTrack {
 
     public void cmdShift(boolean up) {
         post(() -> {
+            if (auto) { gear = up ? 1 : 0; return; }
             int[] order = {1, 0, 2, 3, 4, 5, 6};
             int idx = 0;
             for (int i = 0; i < order.length; i++) if (order[i] == gear) idx = i;
@@ -247,12 +251,18 @@ public final class MotoTrack {
 
     private void physics(float dt) {
         float a = 0;
+        if (auto) clutch = false;
         boolean drive = engineOn && gear >= 1 && !clutch;
         if (engineOn && gear >= 1 && standDown && !clutch) {
             engineOn = false;
             say("Yan sehpa açıkken vitese takınca motor durur. Sehpayı kaldırın.", "With the side stand down the engine cuts out in gear. Fold the stand.", true);
         }
-        if (drive) {
+        if (drive && auto) {
+            // CVT: smooth pull, centrifugal clutch (no creep at idle, cannot stall)
+            float r = Math.min(1f, v / 38f);
+            a += throttle * 5.0f * (1f - r * r);
+            rpm = 1600 + throttle * 6200 + r * 1800;
+        } else if (drive) {
             float gmax = GEAR_MAX[gear];
             float lo = gear == 1 ? 0 : GEAR_MAX[gear - 1] * 0.4f;
             float r = Math.min(1f, v / gmax);
@@ -429,7 +439,8 @@ public final class MotoTrack {
         boolean en = T.en;
         if (!engineOn) return en ? "Start the engine (neutral)" : "Motoru çalıştırın (boş vites)";
         if (standDown) return en ? "Fold the side stand" : "Yan sehpayı kaldırın";
-        if (gear == 0) return en ? "Pull the clutch, shift down (▼) to 1st" : "Debriyajı çekip ▼ ile 1. vitese alın";
+        if (gear == 0) return auto ? (en ? "Press ▲ to select D" : "▲ ile D konumunu seçin")
+                : en ? "Pull the clutch, shift down (▼) to 1st" : "Debriyajı çekip ▼ ile 1. vitese alın";
         switch (stage) {
             case ACCEL: return speedAt30 < 0 ? (en ? "Full throttle: 40 km/h by the yellow line" : "Gaz: sarı çizgiye kadar 40 km/s") : (en ? "Both brakes: stop before the red line" : "İki fren: kırmızı çizgiden önce dur");
             case OBSTACLE: return y < 26.5f ? (en ? "Keep 20 km/h in the lane" : "Şeritte 20 km/s'yi koruyun") : (en ? "Now: swerve right through the gap" : "Şimdi: sağdaki boşluktan geçin");

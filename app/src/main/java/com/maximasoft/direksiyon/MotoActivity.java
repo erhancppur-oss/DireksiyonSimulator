@@ -60,6 +60,8 @@ public class MotoActivity extends AppCompatActivity implements MotoTrack.Listene
 
     public static String resultId(int stage) { return stage < 0 ? "a2_pist" : "a2_pist" + stage; }
 
+    private int bike;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -67,12 +69,14 @@ public class MotoActivity extends AppCompatActivity implements MotoTrack.Listene
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         only = getIntent().getIntExtra("stage", -1);
         track = new MotoTrack(only < 0, only);
+        bike = Prefs.carUnlocked(Prefs.motoModel()) ? Prefs.motoModel() : CarSpec.MOTO;
+        track.auto = !Prefs.motoManual() || CarSpec.autoOnly(bike);
         track.listener = this;
         frame = new FrameLayout(this);
         glView = new GLSurfaceView(this);
         glView.setEGLContextClientVersion(2);
         glView.setEGLConfigChooser(new com.maximasoft.direksiyon.render.DepthConfig());
-        renderer = new MotoTrackRenderer(track, CarSpec.PLAYER_COLORS[Prefs.motoColor()]);
+        renderer = new MotoTrackRenderer(track, CarSpec.PLAYER_COLORS[Prefs.motoColor()], bike);
         renderer.camMode = Prefs.motoCamera();
         renderer.guide = only >= 0;
         glView.setRenderer(renderer);
@@ -197,7 +201,9 @@ public class MotoActivity extends AppCompatActivity implements MotoTrack.Listene
             {"Lastik basıncı ne zaman kontrol edilir?", "Sürüşten önce, lastikler soğukken", "Uzun sürüşten hemen sonra", "Yalnız muayenede"},
             {"Göstergedeki yeşil N ışığı neyi gösterir?", "Vitesin boşta olduğunu", "Yakıtın azaldığını", "Yağ basıncının düştüğünü"},
             {"Yan sehpa açıkken vitese takılırsa ne olur?", "Güvenlik şalteri motoru durdurur", "Motosiklet daha hızlı kalkar", "Hiçbir şey olmaz"},
-            {"Zincir için doğru olan hangisidir?", "Üreticinin önerdiği boşlukta, yağlı ve temiz olmalı", "Tamamen gergin olmalı", "Hiç yağlanmamalı"}};
+            {"Zincir için doğru olan hangisidir?", "Üreticinin önerdiği boşlukta, yağlı ve temiz olmalı", "Tamamen gergin olmalı", "Hiç yağlanmamalı"},
+            {"Otomatik vitesli scooterda arka fren nerededir?", "Sol eldeki fren kolunda", "Sağ ayak pedalında", "Sol ayak pedalında"},
+            {"Otomatik vitesli motosiklette kalkış nasıl yapılır?", "Sehpa kalkık ve D seçiliyken fren bırakılıp gaz verilir", "Debriyaj bırakılarak", "Vites pedalına basılarak"}};
     static final String[][] KNOW_EN = {
             {"Which control works the front brake?", "The lever at the right hand", "The lever at the left hand", "The left foot pedal"},
             {"Where is the clutch lever?", "At the left hand", "At the right hand", "At the right foot"},
@@ -207,11 +213,14 @@ public class MotoActivity extends AppCompatActivity implements MotoTrack.Listene
             {"When do you check the tyre pressure?", "Before riding, with cold tyres", "Right after a long ride", "Only at the inspection"},
             {"What does the green N light show?", "The gearbox is in neutral", "Low fuel", "Low oil pressure"},
             {"What happens if you select a gear with the side stand down?", "The safety switch stops the engine", "The bike pulls away faster", "Nothing"},
-            {"Which is right for the chain?", "Slack as specified by the maker, clean and oiled", "As tight as possible", "Never oiled"}};
+            {"Which is right for the chain?", "Slack as specified by the maker, clean and oiled", "As tight as possible", "Never oiled"},
+            {"Where is the rear brake on an automatic scooter?", "The lever at the left hand", "The right foot pedal", "The left foot pedal"},
+            {"How do you move off on an automatic motorcycle?", "Stand up and D selected: release the brake and open the throttle", "By releasing the clutch", "By pressing the gear pedal"}};
 
     private int[] pickQuestions() {
         ArrayList<Integer> l = new ArrayList<>();
-        for (int i = 0; i < KNOW_TR.length; i++) l.add(i);
+        int[] pool = track.auto ? new int[]{0, 4, 5, 7, 9, 10} : new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8};
+        for (int i : pool) l.add(i);
         Collections.shuffle(l);
         return new int[]{l.get(0), l.get(1), l.get(2)};
     }
@@ -267,7 +276,11 @@ public class MotoActivity extends AppCompatActivity implements MotoTrack.Listene
                     "Hitting a cone, putting a foot down or leaving a line or area fails that manoeuvre; a candidate who fails the course does not go on to the road section."), 14, 0xFFCFD8DC, false));
             if (knowledgeWrong > 0) c.addView(Ui.text(this, T.t("Araç bilgisi: ", "Vehicle knowledge: ") + (3 - knowledgeWrong) + "/3 " + T.t("doğru", "correct"), 13, 0xFFFFB74D, true));
         }
-        TextView how = Ui.text(this, T.t("Kontroller: sol başparmak GİDON çubuğunu kaydırır; DEBRİYAJ (sol el), MARŞ ve SEHPA solda. Sağda GAZ, ÖN FREN, ARKA FREN ve VİTES (▲ yukarı / ▼ aşağı: 1-N-2-3-4-5-6). "
+        TextView how = track.auto ? Ui.text(this, T.t("Kontroller (otomatik vites): sol başparmak GİDON çubuğunu kaydırır; ARKA FREN (sol el), MARŞ ve SEHPA solda. Sağda GAZ, ÖN FREN ve D / N düğmesi. "
+                + "Kalkış: N konumunda MARŞ → SEHPA'yı kaldır → ▲ ile D → freni bırak, gaz ver.",
+                "Controls (automatic): the left thumb slides the HANDLEBAR bar; REAR BRAKE (left hand), START and STAND on the left. On the right: THROTTLE, FRONT BRAKE and the D / N switch. "
+                + "Move off: START in N → fold the STAND → press ▲ for D → release the brake and open the throttle."), 12, Ui.SUB, false)
+                : Ui.text(this, T.t("Kontroller: sol başparmak GİDON çubuğunu kaydırır; DEBRİYAJ (sol el), MARŞ ve SEHPA solda. Sağda GAZ, ÖN FREN, ARKA FREN ve VİTES (▲ yukarı / ▼ aşağı: 1-N-2-3-4-5-6). "
                 + "Kalkış: boşta MARŞ → SEHPA'yı kaldır → DEBRİYAJ'ı basılı tutup ▼ ile 1. vites → debriyajı bırak, gaz ver.",
                 "Controls: the left thumb slides the HANDLEBAR bar; CLUTCH (left hand), START and STAND on the left. On the right: THROTTLE, FRONT BRAKE, REAR BRAKE and GEAR (▲ up / ▼ down: 1-N-2-3-4-5-6). "
                 + "Move off: START in neutral → fold the STAND → hold the CLUTCH and press ▼ for 1st → release the clutch and open the throttle."), 12, Ui.SUB, false);

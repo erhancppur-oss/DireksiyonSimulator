@@ -1,4 +1,4 @@
-"""App icon: white steering wheel whose lower spoke becomes a road (green gradient), with an orange A2 badge.
+"""App icon: white steering wheel whose lower spoke becomes a road (green gradient), with an orange motorcycle badge.
 Writes adaptive launcher layers (mipmap-*dpi) and store/icon-512.png, and refreshes the
 icon on the feature graphic.  Usage: python tools/make_icon.py <project root>"""
 import sys, math
@@ -48,14 +48,31 @@ def foreground(n, B):
         t0, t1 = B * (0.006 + 0.012 * f0), B * (0.006 + 0.012 * f1)
         d.polygon([(cx - t0, y0), (cx + t0, y0), (cx + t1, y1), (cx - t1, y1)], fill=(0xFD, 0xE0, 0x47, 255))
     d.ellipse([cx - B * 0.035, cy - B * 0.035, cx + B * 0.035, cy + B * 0.035], fill=(0x10, 0xB9, 0x81, 255))
-    # A2 badge (motorcycle licence) on the upper right of the wheel
+    # motorcycle badge (class A2) on the upper right of the wheel
     bx, by, br = cx + R * 0.86, cy - R * 0.86, B * 0.118
     d.ellipse([bx - br - B * 0.012, by - br - B * 0.012, bx + br + B * 0.012, by + br + B * 0.012], fill=(255, 255, 255, 255))
     d.ellipse([bx - br, by - br, bx + br, by + br], fill=(0xF5, 0x7C, 0x00, 255))
-    from PIL import ImageFont
-    f = ImageFont.truetype('C:/Windows/Fonts/segoeuib.ttf', int(B * 0.125))
-    d.text((bx, by + B * 0.004), 'A2', font=f, fill=(255, 255, 255, 255), anchor='mm')
+    moto(d, bx, by + br * 0.06, br * 0.84)
     return layer
+
+
+def moto(d, cx, cy, r):
+    """White side-view motorcycle (facing right) centred at (cx, cy), about 2r wide."""
+    W = (255, 255, 255, 255)
+    wr, lw = r * 0.34, max(2, int(r * 0.11))
+    for wx in (cx - r * 0.62, cx + r * 0.62):
+        d.ellipse([wx - wr, cy + r * 0.3 - wr, wx + wr, cy + r * 0.3 + wr], outline=W, width=lw)
+        d.ellipse([wx - wr * 0.22, cy + r * 0.3 - wr * 0.22, wx + wr * 0.22, cy + r * 0.3 + wr * 0.22], fill=W)
+    pts = lambda l: [(cx + x * r, cy + y * r) for x, y in l]
+    # tank + seat + tail
+    d.polygon(pts([(-0.95, -0.12), (-0.3, -0.2), (-0.05, -0.42), (0.38, -0.44), (0.5, -0.2), (0.2, 0.05), (-0.55, 0.05)]), fill=W)
+    # engine block and swingarm
+    d.polygon(pts([(-0.2, 0.02), (0.25, 0.02), (0.2, 0.32), (-0.15, 0.32)]), fill=W)
+    d.line(pts([(-0.62, 0.3), (-0.15, 0.1)]), fill=W, width=lw)
+    # fork, handlebar and headlight
+    d.line(pts([(0.62, 0.3), (0.42, -0.42)]), fill=W, width=lw)
+    d.line(pts([(0.3, -0.58), (0.48, -0.5)]), fill=W, width=lw)
+    d.ellipse([cx + r * 0.5, cy - r * 0.36, cx + r * 0.7, cy - r * 0.16], fill=W)
 
 
 # store icon 512

@@ -54,12 +54,18 @@ public final class Prefs {
     public static void setLicense(int v) { pi("license", v); }
     public static int motoCamera() { return i("moto_cam", 1); }
     public static void setMotoCamera(int v) { pi("moto_cam", v); }
-    public static int motoColor() { return i("moto_color", 0); }
+    public static int motoModel() { int c = i("moto_model", CarSpec.MOTO); return CarSpec.isMoto(c) && c < CarSpec.ALL.length ? c : CarSpec.MOTO; }
+    public static void setMotoModel(int v) { pi("moto_model", v); }
+    /** Motorcycle gearbox: true = manual (clutch + sequential shifter), false = automatic. */
+    public static boolean motoManual() { return !CarSpec.autoOnly(motoModel()) && b("moto_manual", true); }
+    public static void setMotoManual(boolean v) { pb("moto_manual", v); }
+    public static int motoColor() { int c = i("moto_color", 0); return colorUnlocked(c) ? c : 0; }
     public static void setMotoColor(int v) { pi("moto_color", v); }
     public static boolean manual() { return b("manual", false); }
     public static void setManual(boolean v) { pb("manual", v); }
     /** SUV and EV and the last four colours are unlocked with a rewarded ad. */
-    public static boolean carUnlocked(int car) { return car == CarSpec.HATCH || car == CarSpec.SEDAN || car == CarSpec.CITY || car == CarSpec.WAGON || b("car_un_" + car, false); }
+    public static boolean carUnlocked(int car) { return car == CarSpec.HATCH || car == CarSpec.SEDAN || car == CarSpec.CITY || car == CarSpec.WAGON
+            || car == CarSpec.MOTO || car == CarSpec.MOTO_SCOOTER || b("car_un_" + car, false); }
     public static void unlockCar(int car) { pb("car_un_" + car, true); }
     public static boolean colorUnlocked(int c) { return c < 4 || b("col_un", false); }
     public static void unlockColors() { pb("col_un", true); }

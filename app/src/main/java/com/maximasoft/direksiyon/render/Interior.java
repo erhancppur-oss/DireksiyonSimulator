@@ -208,33 +208,28 @@ public final class Interior {
     /** Steering pivot of the handlebar (local frame of the bike). */
     public static final float BAR_Y = 1.0f, BAR_Z = 0.47f;
 
-    /** The bike as seen from the rider's helmet: tank, frame and wheels (the bars are separate). */
-    public static MeshBuilder motoBody() {
+    /** The bike as seen from the rider's helmet: tank, frame and wheels plus the thighs and knees (the bars are separate). */
+    public static MeshBuilder motoBody(int type) {
         MeshBuilder m = new MeshBuilder();
         Models.white(m);
-        Models.moto(m, false, false);
-        // rider's thighs and knees hugging the tank
-        for (int s = -1; s <= 1; s += 2) {
-            float x = s * 0.17f;
-            m.color(Models.JEANS);
-            Models.beam(m, x * 0.8f, 0.92f, -0.28f, x * 1.25f, 0.8f, 0.12f, 0.15f);
-            m.color(Models.PAD);
-            m.box(x * 1.28f, 0.72f, 0.13f, 0.1f, 0.14f, 0.07f, false);
-        }
+        Models.moto(m, type, false, false);
+        Models.rider(m, type, true);
         return m;
     }
 
     /** Handlebar, cluster, mirrors, the rider's forearms and gloves, around the steering pivot. */
-    public static MeshBuilder motoBars() {
+    public static MeshBuilder motoBars(int type) {
         MeshBuilder m = new MeshBuilder();
         Models.white(m);
-        Models.handlebar(m);
+        Models.handlebar(m, type);
+        float[] p = Models.pose(type);
+        float gx = Models.barHalf(type) - 0.04f, gy = 1.08f + Models.barDy(type);
         for (int s = -1; s <= 1; s += 2) {
             m.color(Models.JACKET);
-            Models.beam(m, s * 0.27f, 1.2f, 0.18f, s * 0.31f, 1.08f, 0.42f, 0.085f);
+            Models.beam(m, s * (gx - 0.04f), (p[8] + gy) / 2 + 0.05f, 0.18f, s * gx, gy, 0.42f, 0.085f);
             m.color(0.05f, 0.05f, 0.05f);
-            m.sphere(s * 0.31f, 1.07f, 0.42f, 0.055f, 0.05f, 0.065f, 10, 6);
-            m.box(s * 0.31f, 1.06f, 0.46f, 0.09f, 0.03f, 0.05f, false);
+            m.sphere(s * gx, gy - 0.01f, 0.42f, 0.055f, 0.05f, 0.065f, 10, 6);
+            m.box(s * gx, gy - 0.02f, 0.46f, 0.09f, 0.03f, 0.05f, false);
         }
         return m;
     }

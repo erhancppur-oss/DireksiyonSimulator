@@ -21,7 +21,6 @@ import android.widget.TextView;
 import com.maximasoft.direksiyon.engine.CarSpec;
 import com.maximasoft.direksiyon.engine.Lesson;
 import com.maximasoft.direksiyon.engine.T;
-import com.maximasoft.direksiyon.ui.MenuArtView;
 import com.maximasoft.direksiyon.ui.MenuIcon;
 
 /**
@@ -33,6 +32,8 @@ public class MainActivity extends Screen {
     private TextView hello;
     private boolean builtEn;
     private LinearLayout body;
+    private android.opengl.GLSurfaceView heroGl;
+    static final int HERO = 0xFF0F1C2B;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -129,7 +130,7 @@ public class MainActivity extends Screen {
                 {MenuIcon.QUIZ, T.t("Teori Soruları", "Theory Quiz"), T.t("e-Sınav tarzı · rekor ", "e-exam style · best ") + Prefs.quizBest() + "/20", 0xFF9B51E0, "quiz"},
                 {MenuIcon.SIGNS, T.t("Levha Rehberi", "Road Sign Guide"), T.t("Türkiye trafik işaretleri", "Turkish traffic signs"), 0xFFF2994A, "signs"},
                 {MenuIcon.CAR, T.t("Araç Seçimi", "Vehicle"), CarSpec.ALL[Prefs.car()].name() + (Prefs.manual() ? T.t(" · manuel", " · manual") : T.t(" · otomatik", " · automatic")), 0xFFE53935, "car"},
-                {MenuIcon.INFO, T.t("Kaynaklar ve Hakkında", "Sources & About"), T.t("Mevzuat ve sürüm bilgisi", "Regulations and version"), 0xFF7F8C9D, "sources"}};
+                {MenuIcon.INFO, T.t("Hakkında", "About"), T.t("Kaynaklar, mevzuat, sürüm", "Sources, regulations, version"), 0xFF7F8C9D, "sources"}};
         for (int r = 0; r < 3; r++) {
             LinearLayout row = Ui.hbox(this);
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
@@ -165,23 +166,49 @@ public class MainActivity extends Screen {
 
     private View hero(boolean a2, int accent) {
         FrameLayout f = new FrameLayout(this);
-        f.setBackground(Ui.round(0xFF0F1C2B, dp(20)));
+        f.setBackground(Ui.round(HERO, dp(20)));
         f.setClipToOutline(true);
-        MenuArtView art = new MenuArtView(this);
-        art.moto = a2;
-        f.addView(art);
+        // the selected car / motorcycle turning on a turntable (live 3D)
+        if (heroGl != null) heroGl.onPause();
+        heroGl = new android.opengl.GLSurfaceView(this);
+        heroGl.setEGLContextClientVersion(2);
+        heroGl.setEGLConfigChooser(new com.maximasoft.direksiyon.render.DepthConfig());
+        com.maximasoft.direksiyon.render.ShowroomRenderer sr = new com.maximasoft.direksiyon.render.ShowroomRenderer();
+        int veh = a2 ? (Prefs.carUnlocked(Prefs.motoModel()) ? Prefs.motoModel() : CarSpec.MOTO) : (Prefs.carUnlocked(Prefs.car()) ? Prefs.car() : CarSpec.HATCH);
+        sr.model = veh;
+        sr.color = CarSpec.PLAYER_COLORS[a2 ? Prefs.motoColor() : Prefs.colorUnlocked(Prefs.color()) ? Prefs.color() : 0];
+        sr.bg = new float[]{0x0F / 255f, 0x1C / 255f, 0x2B / 255f};
+        sr.floorColor = new float[]{0.13f, 0.18f, 0.25f};
+        sr.rimColor = a2 ? new float[]{0.6f, 0.3f, 0.02f} : new float[]{0.1f, 0.3f, 0.6f};
+        sr.hero = true;
+        heroGl.setRenderer(sr);
+        LinearLayout glRow = Ui.hbox(this);
+        glRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 0.42f));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.58f);
+        gp.setMargins(0, dp(12), dp(12), dp(12));
+        glRow.addView(heroGl, gp);
+        f.addView(glRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View shade = new View(this);
-        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xF2060C14, 0xC8060C14, 0x00060C14}));
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF0F1C2B, 0xE60F1C2B, 0x000F1C2B, 0x000F1C2B}));
         f.addView(shade);
-        View shade2 = new View(this);
-        shade2.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00060C14, 0x00060C14, 0x99060C14}));
-        f.addView(shade2);
+        // vehicle chip: opens the vehicle selection on the matching tab
+        boolean manual = a2 ? Prefs.motoManual() && !CarSpec.autoOnly(veh) : Prefs.manual() && !CarSpec.autoOnly(veh);
+        TextView chip = Ui.text(this, (a2 ? "🏍  " : "🚗  ") + CarSpec.ALL[veh].name() + (manual ? T.t(" · manuel", " · manual") : T.t(" · otomatik", " · automatic")) + "   ›", 11.5f, Color.WHITE, true);
+        chip.setSingleLine(true);
+        chip.setEllipsize(TextUtils.TruncateAt.END);
+        GradientDrawable cg = Ui.round(0xCC0B1520, dp(14));
+        cg.setStroke(dp(1), (accent & 0x00FFFFFF) | 0x99000000);
+        chip.setBackground(cg);
+        chip.setPadding(dp(12), dp(6), dp(12), dp(6));
+        FrameLayout.LayoutParams chp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
+        chp.setMargins(dp(12), 0, dp(14), dp(14));
+        chip.setOnClickListener(v -> { press(v); startActivity(new Intent(this, VehicleActivity.class).putExtra("moto", a2)); });
         LinearLayout split = Ui.hbox(this);
         LinearLayout col = Ui.vbox(this);
         col.setGravity(Gravity.CENTER_VERTICAL);
         col.setPadding(dp(16), dp(10), dp(4), dp(10));
-        split.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.6f));
-        split.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 0.4f));
+        split.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.56f));
+        split.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 0.44f));
         TextView tag = Ui.text(this, a2 ? T.t("A2 SINIFI · SINAV ALANI", "CLASS A2 · TEST AREA") : T.t("B SINIFI · MEB SINAVI", "CLASS B · DRIVING TEST"), 10, Color.WHITE, true);
         tag.setLetterSpacing(0.08f);
         tag.setSingleLine(true);
@@ -212,6 +239,7 @@ public class MainActivity extends Screen {
         foot.addView(go);
         col.addView(foot);
         f.addView(split, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        f.addView(chip, chp);
         f.setOnClickListener(v -> { press(v); open(a2 ? "a2pist" : "exam"); });
         return f;
     }
@@ -281,6 +309,12 @@ public class MainActivity extends Screen {
     }
 
     @Override
+    protected void onPause() {
+        if (heroGl != null) heroGl.onPause();
+        super.onPause();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (builtEn != T.en) { recreate(); return; }
@@ -325,7 +359,8 @@ public class MainActivity extends Screen {
             case "free": i = new Intent(this, DriveActivity.class).putExtra("lesson", "serbest"); break;
             case "quiz": i = new Intent(this, QuizActivity.class); break;
             case "signs": i = new Intent(this, SignsActivity.class); break;
-            case "car": i = new Intent(this, VehicleActivity.class); break;
+            case "car": i = new Intent(this, VehicleActivity.class).putExtra("moto", false); break;
+            case "moto": i = new Intent(this, VehicleActivity.class).putExtra("moto", true); break;
             case "settings": i = new Intent(this, SettingsActivity.class); break;
             case "a2pist": i = new Intent(this, MotoActivity.class); break;
             case "pist": i = new Intent(this, LessonsActivity.class).putExtra("pist", true); break;

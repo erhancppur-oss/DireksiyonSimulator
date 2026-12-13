@@ -82,12 +82,18 @@ public final class MotoHud extends View {
         get(B_FRONT).r.set(w - u * 31, h - u * 24, w - u * 16, h - u * 4);
         get(B_REAR).r.set(w - u * 48, h - u * 18, w - u * 33, h - u * 4);
         get(B_SHIFT).r.set(w - u * 30, h - u * 62, w - u * 17, h - u * 28);
+        if (track.auto) {
+            // scooter: rear brake lever at the left hand, no clutch
+            get(B_REAR).r.set(u * 3, h - u * 44, u * 19, h - u * 21);
+            get(B_CLUTCH).r.setEmpty();
+        }
         get(B_CAM).r.set(w - u * 20, u * 2, w - u * 12, u * 9);
         get(B_PAUSE).r.set(w - u * 10.5f, u * 2, w - u * 3, u * 9);
     }
 
     private Btn hit(float x, float y) {
         for (Btn b : btns) {
+            if (b.r.isEmpty()) continue;
             float pad = u;
             if (x >= b.r.left - pad && x <= b.r.right + pad && y >= b.r.top - pad && y <= b.r.bottom + pad) return b;
         }
@@ -193,7 +199,7 @@ public final class MotoHud extends View {
         stagePanel(c, w);
         speedo(c);
         handlebar(c);
-        for (Btn b : btns) button(c, b);
+        for (Btn b : btns) if (!b.r.isEmpty()) button(c, b);
         toasts(c, w, now);
         postInvalidateOnAnimation();
     }
@@ -250,15 +256,16 @@ public final class MotoHud extends View {
         int kmh = Math.round(track.v * 3.6f);
         text(c, String.valueOf(kmh), r.left + u * 3, r.top + u * 11, u * 8, 0xFFFFFFFF, Paint.Align.LEFT);
         text(c, T.t("km/s", "km/h"), r.left + u * 3, r.top + u * 14.5f, u * 2.2f, 0xFFB0BEC5, Paint.Align.LEFT);
-        String g = track.gear == 0 ? "N" : String.valueOf(track.gear);
+        String g = track.gear == 0 ? "N" : track.auto ? "D" : String.valueOf(track.gear);
         text(c, g, r.right - u * 4, r.top + u * 11, u * 7.5f, track.gear == 0 ? 0xFF69F0AE : 0xFF80DEEA, Paint.Align.RIGHT);
         float frac = Math.min(1, track.rpm / 11000f);
         p.setColor(0xFF37474F);
         c.drawRect(r.left + u * 3, r.top + u * 16, r.right - u * 3, r.top + u * 17.4f, p);
         p.setColor(frac > 0.82f ? 0xFFFF7043 : 0xFF4FC3F7);
         c.drawRect(r.left + u * 3, r.top + u * 16, r.left + u * 3 + (r.width() - u * 6) * frac, r.top + u * 17.4f, p);
-        text(c, track.engineOn ? "" : T.t("MOTOR KAPALI", "ENGINE OFF"), r.left + u * 3, r.bottom - u * 1.2f, u * 1.9f, 0xFFFFB300, Paint.Align.LEFT);
-        if (track.standDown) text(c, T.t("SEHPA", "STAND"), r.right - u * 3, r.bottom - u * 1.2f, u * 1.9f, 0xFFFF5252, Paint.Align.RIGHT);
+        // status line: engine off and/or side stand down (joined so they never overlap)
+        String st = (track.engineOn ? "" : T.t("MOTOR KAPALI", "ENGINE OFF")) + (track.standDown ? (track.engineOn ? "" : " · ") + T.t("SEHPA", "STAND") : "");
+        text(c, st, r.left + u * 3, r.bottom - u * 1.2f, u * 1.7f, track.standDown ? 0xFFFF8A65 : 0xFFFFB300, Paint.Align.LEFT);
     }
 
     private void handlebar(Canvas c) {
@@ -292,7 +299,7 @@ public final class MotoHud extends View {
         switch (b.id) {
             case B_GAS: Icons.pedal(c, r, b.down, 0xFF43A047, u); label(c, r, T.t("GAZ", "THROTTLE")); return;
             case B_FRONT: Icons.pedal(c, r, b.down, 0xFFFF7043, u); label(c, r, T.t("ÖN FREN", "FRONT BRAKE")); return;
-            case B_REAR: Icons.pedal(c, r, b.down, 0xFFE53935, u); label(c, r, T.t("ARKA FREN", "REAR BRAKE")); return;
+            case B_REAR: Icons.pedal(c, r, b.down, 0xFFE53935, u); label(c, r, track.auto ? T.t("ARKA FREN (sol el)", "REAR BRAKE (left)") : T.t("ARKA FREN", "REAR BRAKE")); return;
             case B_CLUTCH: {
                 panel(c, r, b.down ? 0xEE546E7A : 0xA0101418, u * 2);
                 p.setStyle(Paint.Style.STROKE);
@@ -305,6 +312,18 @@ public final class MotoHud extends View {
                 return;
             }
             case B_SHIFT: {
+                if (track.auto) {
+                    panel(c, r, 0xA0101418, u * 1.6f);
+                    float hh = (r.height() - u * 4) / 2;
+                    for (int i = 0; i < 2; i++) {
+                        RectF k = new RectF(r.left + u * 2, r.top + u * 2 + i * hh, r.right - u * 2, r.top + u * 2 + (i + 1) * hh - u);
+                        boolean cur = track.gear == (i == 0 ? 1 : 0);
+                        if (cur) panel(c, k, i == 0 ? 0xFF1565C0 : 0xFF2E7D32, u);
+                        text(c, i == 0 ? "D" : "N", k.centerX(), k.centerY() + u * 1.3f, u * (cur ? 4f : 3.2f), cur ? 0xFFFFFFFF : 0xFF90A4AE, Paint.Align.CENTER);
+                    }
+                    label(c, r, T.t("OTOMATİK", "AUTOMATIC"));
+                    return;
+                }
                 panel(c, r, 0xA0101418, u * 1.6f);
                 String[] g = {"6", "5", "4", "3", "2", "N", "1"};
                 int[] val = {6, 5, 4, 3, 2, 0, 1};

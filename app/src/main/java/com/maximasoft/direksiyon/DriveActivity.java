@@ -67,9 +67,11 @@ public class DriveActivity extends AppCompatActivity implements World.Listener, 
         Prefs.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         lesson = Lesson.byId(getIntent().getStringExtra("lesson"));
-        int car = lesson.moto ? CarSpec.MOTO : Prefs.carUnlocked(Prefs.car()) ? Prefs.car() : CarSpec.HATCH;
+        int car = lesson.moto ? (Prefs.carUnlocked(Prefs.motoModel()) ? Prefs.motoModel() : CarSpec.MOTO)
+                : Prefs.carUnlocked(Prefs.car()) ? Prefs.car() : CarSpec.HATCH;
         int col = lesson.moto ? Prefs.motoColor() : Prefs.colorUnlocked(Prefs.color()) ? Prefs.color() : 0;
-        world = new World(lesson, car, CarSpec.PLAYER_COLORS[col], lesson.moto || Prefs.manual() && CarSpec.ALL[car].id != CarSpec.EV);
+        boolean manual = lesson.moto ? Prefs.motoManual() && !CarSpec.autoOnly(car) : Prefs.manual() && !CarSpec.autoOnly(car);
+        world = new World(lesson, car, CarSpec.PLAYER_COLORS[col], manual);
         world.stopOnRed = Prefs.stopOnRed();
         world.praise = Prefs.praise();
         world.driverName = Prefs.name();
@@ -94,7 +96,7 @@ public class DriveActivity extends AppCompatActivity implements World.Listener, 
         sound = new SoundEngine();
         sound.enabled = Prefs.sfx();
         sound.electric = car == CarSpec.EV;
-        sound.moto = car == CarSpec.MOTO;
+        sound.moto = CarSpec.isMoto(car);
         sound.start();
         voice = new Instructor(this, Prefs.persona(), Prefs.dialect(), Prefs.speechSpeed(), Prefs.voiceName(), Prefs.toneFactor(), i -> main.post(() -> {
             if (overlay != null && !started) i.say(i.greeting(lesson.title(i.english), lesson.exam) + " " + lesson.brief(i.english), true);

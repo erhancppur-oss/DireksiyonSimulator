@@ -4,7 +4,8 @@ package com.maximasoft.direksiyon.engine;
 public final class CarSpec {
     public static final int HATCH = 0, SEDAN = 1, SUV = 2, VAN = 3, EV = 4,
             TAXI = 5, MINIBUS = 6, BUS = 7, TRUCK = 8, AMBULANCE = 9, TOW = 10,
-            CITY = 11, WAGON = 12, CROSSOVER = 13, COUPE = 14, MOTO = 15;
+            CITY = 11, WAGON = 12, CROSSOVER = 13, COUPE = 14, MOTO = 15,
+            MOTO_SPORT = 16, MOTO_ADV = 17, MOTO_CLASSIC = 18, MOTO_SCOOTER = 19;
 
     public final int id;
     public final String name, desc;
@@ -42,7 +43,11 @@ public final class CarSpec {
             new CarSpec(WAGON, "Station Wagon", "Uzun tavanlı, geniş bagajlı aile otomobili. Geri manevrada boyuna dikkat.", 4.65f, 1.80f, 1.50f, 2.6f, 190, true, null),
             new CarSpec(CROSSOVER, "Crossover", "Hatchback ile SUV arası; biraz yüksek oturuş, şehirde pratik.", 4.25f, 1.80f, 1.58f, 2.6f, 185, false, null),
             new CarSpec(COUPE, "Spor Coupe", "Alçak ve güçlü iki kapılı otomobil. Gaza hassas, hız sınırlarına dikkat!", 4.50f, 1.84f, 1.36f, 3.6f, 240, true, null),
-            new CarSpec(MOTO, "A2 Motosiklet (35 kW)", "Sürücü kurslarının 250 cc'lik çıplak motosikleti. 6 ileri vites, el debriyajı, ön ve arka fren.", 2.05f, 0.8f, 1.12f, 3.4f, 160, true, null),
+            new CarSpec(MOTO, "Naked 250", "Sürücü kurslarının 250 cc'lik çıplak motosikleti. Hafif, dik oturuşlu, 6 ileri vites. A2 sınavının klasik aracı.", 2.05f, 0.8f, 1.12f, 3.4f, 160, true, null),
+            new CarSpec(MOTO_SPORT, "Sport 300", "Yarım kaportalı spor motosiklet. Öne eğik oturuş, yüksek devirli motor; gaza hassastır.", 2.0f, 0.72f, 1.12f, 3.8f, 175, true, null),
+            new CarSpec(MOTO_ADV, "Adventure 400", "Yüksek ve uzun süspansiyonlu yol-arazi motosikleti. Geniş gidon, rüzgârlık ve çanta.", 2.15f, 0.9f, 1.35f, 3.3f, 165, true, null),
+            new CarSpec(MOTO_CLASSIC, "Klasik 350", "Yuvarlak far, damla depo ve telli jantlarla retro motosiklet. Alçak sele, sakin karakter.", 2.1f, 0.8f, 1.08f, 2.9f, 140, true, null),
+            new CarSpec(MOTO_SCOOTER, "Maxi Scooter 250 (otomatik)", "Otomatik (CVT) vitesli scooter. Debriyaj yok; arka fren sol elde. Ayaklar platformda.", 2.1f, 0.78f, 1.4f, 3.0f, 140, false, null),
     };
 
     static final String[][] EN = {
@@ -56,7 +61,11 @@ public final class CarSpec {
             {"Estate (Wagon)", "Long-roof family car with a big boot. Mind its length when reversing."},
             {"Crossover", "Between a hatchback and an SUV; slightly raised seating, practical in town."},
             {"Sports Coupé", "Low, powerful two-door car. Sensitive throttle, watch the speed limits!"},
-            {"A2 Motorcycle (35 kW)", "The 250 cc naked bike of Turkish riding schools. 6 gears, hand clutch, front and rear brakes."}};
+            {"Naked 250", "The 250 cc naked bike of Turkish riding schools. Light, upright, 6 gears. The classic A2 test bike."},
+            {"Sport 300", "Half-faired sports bike. Leaned-forward riding position and a revvy engine; a sensitive throttle."},
+            {"Adventure 400", "Tall dual-sport bike with long-travel suspension, wide bars, a screen and luggage."},
+            {"Classic 350", "Retro bike with a round headlight, teardrop tank and spoked wheels. Low seat, calm character."},
+            {"Maxi Scooter 250 (automatic)", "Automatic (CVT) scooter. No clutch; the rear brake is on the left hand. Feet on the floorboard."}};
     static final String[] COLOR_EN = {"Red", "White", "Navy", "Black", "Silver", "Green", "Orange", "Purple"};
 
     public String name() { return T.en && id < EN.length ? EN[id][0] : name; }
@@ -64,6 +73,14 @@ public final class CarSpec {
 
     /** Cars the learner can choose, in menu order (no commercial vehicles). */
     public static final int[] PLAYABLE_IDS = {HATCH, CITY, SEDAN, WAGON, CROSSOVER, SUV, EV, COUPE};
+
+    /** Motorcycles the learner can choose for class A2, in menu order. */
+    public static final int[] MOTO_IDS = {MOTO, MOTO_SCOOTER, MOTO_SPORT, MOTO_CLASSIC, MOTO_ADV};
+
+    public static boolean isMoto(int id) { return id >= MOTO; }
+
+    /** Scooters have a CVT gearbox only. */
+    public static boolean autoOnly(int id) { return id == EV || id == MOTO_SCOOTER; }
 
     public static boolean playable(int id) {
         for (int p : PLAYABLE_IDS) if (p == id) return true;

@@ -109,8 +109,8 @@ public final class World {
         player.color = carColor;
         player.accel = spec.accel;
         player.topSpeed = spec.top;
-        player.manual = manual && carModel != CarSpec.EV || carModel == CarSpec.MOTO;
-        player.moto = carModel == CarSpec.MOTO;
+        player.manual = manual && !CarSpec.autoOnly(carModel);
+        player.moto = CarSpec.isMoto(carModel);
 
         Path[] ls = net.lanesFrom(lesson.start[0], lesson.start[1], lesson.start[2], lesson.start[3]);
         Path lane = ls[lesson.startInnerLane ? 0 : ls.length - 1];
@@ -128,7 +128,7 @@ public final class World {
             pullOutChecked = 2;
             player.sinceMirror = 0;
         } else {
-            player.gear = player.manual ? 0 : 0;
+            player.gear = player.moto && !player.manual ? 2 : 0;   // automatic motorcycle: N
         }
         player.place();
         prevFront = player.front();
@@ -376,7 +376,8 @@ public final class World {
             }
             boolean neutral = p.manual ? (p.gear == 0 || p.clutch) : (p.gear == 0 || p.gear == 2);
             if (!neutral) {
-                if (p.manual) say("Motoru çalıştırmak için debriyaja basın veya boş vitese alın.", "Press the clutch or select neutral to start the engine.", SAY_HINT);
+                if (p.moto && !p.manual) say("Motoru çalıştırmak için N konumuna alın.", "Select N to start the engine.", SAY_HINT);
+                else if (p.manual) say("Motoru çalıştırmak için debriyaja basın veya boş vitese alın.", "Press the clutch or select neutral to start the engine.", SAY_HINT);
                 else say("Motoru çalıştırmak için vitesi P konumuna alın.", "Select P to start the engine.", SAY_HINT);
                 return;
             }
@@ -402,6 +403,8 @@ public final class World {
                 if (!p.clutch && p.engineOn) { say("Vites değiştirmek için önce debriyaja basın.", "Press the clutch before changing gear.", SAY_HINT); return; }
                 if (g == -1 && p.v > 0.5f) { say("Geri vitese araç dururken geçilir.", "Only select reverse when the car has stopped.", SAY_HINT); return; }
                 p.gear = g;
+            } else if (p.moto) {
+                p.gear = g == 3 ? 3 : 2;   // automatic motorcycle: N or D only
             } else {
                 if ((g == 0 || g == 1) && Math.abs(p.v) > 0.5f) { say("P ve R konumuna araç tamamen dururken geçilir.", "Only select P or R when the car has fully stopped.", SAY_HINT); return; }
                 p.gear = g;
@@ -1087,12 +1090,12 @@ public final class World {
                     if (!parkJudged) {
                         parkJudged = true;
                         judgeParkSpot();
-                        if (p.moto) say("Şimdi boş vitese alın, motoru durdurun ve yan sehpayı açın.",
-                                "Now select neutral, switch off the engine and lower the side stand.", SAY_INSTR);
+                        if (p.moto) say(p.manual ? "Şimdi boş vitese alın, motoru durdurun ve yan sehpayı açın." : "Şimdi N konumuna alın, motoru durdurun ve yan sehpayı açın.",
+                                p.manual ? "Now select neutral, switch off the engine and lower the side stand." : "Now select N, switch off the engine and lower the side stand.", SAY_INSTR);
                         else say("Şimdi el frenini çekin, vitesi " + (p.manual ? "boşa" : "P konumuna") + " alın ve motoru durdurun.",
                                 "Now apply the handbrake, select " + (p.manual ? "neutral" : "P") + " and switch off the engine.", SAY_INSTR);
                     }
-                    boolean secured = p.moto ? (p.gear == 0 && !p.engineOn && p.handbrake) || (p.gear == 0 && p.handbrake)
+                    boolean secured = p.moto ? p.inNeutral() && p.handbrake
                             : p.handbrake && (p.manual ? (p.gear == 0 || p.gear == 1 || p.gear == -1) : p.gear == 0);
                     if (secured && (!p.engineOn || curbTime > 12f)) {
                         if (p.engineOn && first("eng")) addViolation(Rule.PARK_INCOMPLETE, "Motor durdurulmadı.", "The engine was not switched off.");

@@ -81,8 +81,8 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
         clouds(sd);
         skyDay = Mesh.of(sd, tex.white);
         if (world.player.moto) {
-            interior = Mesh.of(Interior.motoBody(), tex.signs);
-            wheelMesh = Mesh.of(Interior.motoBars(), tex.signs);
+            interior = Mesh.of(Interior.motoBody(world.player.model), tex.signs);
+            wheelMesh = Mesh.of(Interior.motoBars(world.player.model), tex.signs);
         } else {
             interior = Mesh.of(Interior.build(CarSpec.ALL[world.player.model]), tex.signs);
             wheelMesh = Mesh.of(Interior.wheel(), tex.signs);
@@ -253,9 +253,10 @@ public final class GameRenderer implements GLSurfaceView.Renderer {
                     // helmet camera: the rider's eyes, rolling with the lean of the bike
                     double lr = Math.toRadians(leanDeg);
                     float rx = hy, ry = -hx;      // right of the heading (world)
-                    float hgt = 1.58f;
+                    float[] eye = Models.eye(p.model);
+                    float hgt = eye[0];
                     float sx = (float) Math.sin(lr) * hgt, up = (float) Math.cos(lr) * hgt;
-                    float x = p.x - hx * 0.14f + rx * sx, y = p.y - hy * 0.14f + ry * sx;
+                    float x = p.x + hx * eye[1] + rx * sx, y = p.y + hy * eye[1] + ry * sx;
                     camPos[0] = x; camPos[1] = up; camPos[2] = -y;
                     camLook[0] = x + hx * 20; camLook[1] = up - 5.2f; camLook[2] = -(y + hy * 20);
                     float s = (float) Math.sin(lr) * 0.85f, c = (float) Math.cos(lr);

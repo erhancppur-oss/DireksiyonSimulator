@@ -51,6 +51,7 @@ public class MotoTrackTest {
             t.frontBrake = br;
             t.rearBrake = br * 0.5f;
             // gears: up near the top of the gear, down when slow
+            if (t.auto) return;
             if (t.gear >= 1 && t.gear < 6 && t.v > MotoTrack.GEAR_MAX[t.gear] * 0.85f && target > MotoTrack.GEAR_MAX[t.gear] * 0.85f) t.cmdShift(true);
             if (t.gear >= 2 && t.v < MotoTrack.GEAR_MAX[t.gear - 1] * 0.5f) {
                 if (t.gear == 2) { t.clutch = true; t.cmdShift(false); t.cmdShift(false); }
@@ -137,16 +138,19 @@ public class MotoTrackTest {
     }
 
     /** Runs the course (or one stage) with the autopilot; returns the finished track. */
-    static MotoTrack ride(int only) {
+    static MotoTrack ride(int only) { return ride(only, false); }
+
+    static MotoTrack ride(int only, boolean auto) {
         MotoTrack t = new MotoTrack(only < 0, only);
+        t.auto = auto;
         t.helmet = true;
         t.gearOn = true;
         t.start();
         t.cmdEngine();
         t.cmdStand();
         t.update(0.02f);
-        t.clutch = true;
-        t.cmdShift(false);          // N -> 1 (down)
+        t.clutch = !auto;
+        t.cmdShift(auto);           // manual: N -> 1 (down); automatic: N -> D (up)
         t.update(0.02f);
         assertEquals(1, t.gear);
         t.clutch = false;
@@ -157,7 +161,7 @@ public class MotoTrackTest {
             if (t.stage != stage) {
                 stage = t.stage;
                 p.set(pathFor(stage), 0);
-                if (t.gear == 0) { t.clutch = true; t.cmdShift(false); t.update(dt); }
+                if (t.gear == 0) { t.clutch = !auto; t.cmdShift(auto); t.update(dt); }
             }
             t.clutch = false;
             p.target = speedFor(stage, t);
@@ -166,6 +170,7 @@ public class MotoTrackTest {
                 t.steer = 0;
             } else p.step(dt);
             if (!t.engineOn) { t.clutch = true; t.cmdEngine(); }
+            if (auto && t.clutch) t.clutch = false;
             t.update(dt);
         }
         return t;
@@ -197,6 +202,34 @@ public class MotoTrackTest {
         assertTrue("not finished " + faults(t), t.done);
         assertTrue(faults(t), t.passed);
         for (int s = 0; s < MotoTrack.STAGES; s++) assertTrue(t.stageDone[s]);
+    }
+
+    @Test
+    public void automaticCourseCanBePassed() {
+        int passes = 0;
+        String last = "";
+        for (int run = 0; run < 3; run++) {
+            MotoTrack t = ride(-1, true);
+            if (t.done && t.passed) passes++; else last = faults(t);
+        }
+        assertTrue("automatic passed " + passes + "/3 " + last, passes >= 2);
+    }
+
+    @Test
+    public void automaticNeedsNoClutchAndCannotStall() {
+        MotoTrack t = new MotoTrack(false, MotoTrack.BALANCE);
+        t.auto = true;
+        t.helmet = true;
+        t.start();
+        t.cmdEngine();
+        t.cmdStand();
+        t.update(0.02f);
+        t.cmdShift(true);
+        t.update(0.02f);
+        assertEquals(1, t.gear);
+        t.frontBrake = 1;
+        for (int i = 0; i < 120; i++) t.update(1 / 60f);
+        assertTrue(t.engineOn);
     }
 
     @Test

@@ -28,9 +28,14 @@ public final class MotoTrackRenderer implements GLSurfaceView.Renderer {
     private int width, height;
     private long lastNs;
 
-    public MotoTrackRenderer(MotoTrack t, float[] color) {
+    private final int bikeModel;
+    private final float[] eye;
+
+    public MotoTrackRenderer(MotoTrack t, float[] color, int bikeModel) {
         track = t;
         this.color = color;
+        this.bikeModel = bikeModel;
+        eye = Models.eye(bikeModel);
     }
 
     @Override
@@ -48,9 +53,9 @@ public final class MotoTrackRenderer implements GLSurfaceView.Renderer {
         MeshBuilder sd = GameRenderer.sky(new float[]{0.3f, 0.52f, 0.88f}, new float[]{0.82f, 0.88f, 0.95f});
         GameRenderer.clouds(sd);
         sky = Mesh.of(sd, tex.white);
-        bike = Mesh.of(Models.car(CarSpec.MOTO), tex.signs);
-        body = Mesh.of(Interior.motoBody(), tex.signs);
-        bars = Mesh.of(Interior.motoBars(), tex.signs);
+        bike = Mesh.of(Models.car(bikeModel), tex.signs);
+        body = Mesh.of(Interior.motoBody(bikeModel), tex.signs);
+        bars = Mesh.of(Interior.motoBars(bikeModel), tex.signs);
         cone = Mesh.of(cone(), tex.signs);
         shadow = Mesh.of(Models.shadow(), tex.signs);
         MeshBuilder b = new MeshBuilder();
@@ -384,8 +389,8 @@ public final class MotoTrackRenderer implements GLSurfaceView.Renderer {
             case CAM_HELMET: {
                 double lr = Math.toRadians(track.lean);
                 float rx = hy, ry = -hx;
-                float sx = (float) Math.sin(lr) * 1.58f, h = (float) Math.cos(lr) * 1.58f;
-                float x = track.x - hx * 0.14f + rx * sx, y = track.y - hy * 0.14f + ry * sx;
+                float sx = (float) Math.sin(lr) * eye[0], h = (float) Math.cos(lr) * eye[0];
+                float x = track.x + hx * eye[1] + rx * sx, y = track.y + hy * eye[1] + ry * sx;
                 cam[0] = x; cam[1] = h; cam[2] = -y;
                 look[0] = x + hx * 20; look[1] = h - 5.6f; look[2] = -(y + hy * 20);
                 float s = (float) Math.sin(lr) * 0.85f, c = (float) Math.cos(lr);

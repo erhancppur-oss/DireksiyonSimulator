@@ -41,7 +41,8 @@ public final class Player extends Vehicle {
 
     public boolean inDrive() { return manual ? gear >= 1 : gear == 3; }
     public boolean inReverse() { return manual ? gear == -1 : gear == 1; }
-    public boolean inPark() { return !manual && gear == 0; }
+    public boolean inPark() { return !manual && !moto && gear == 0; }
+    public boolean inNeutral() { return manual ? gear == 0 : gear == 2 || (moto && gear == 0); }
 
     public String gearLabel() {
         if (!manual) return AUTO_GEARS[gear];
@@ -76,12 +77,16 @@ public final class Player extends Vehicle {
                             stalled = true;
                         }
                     } else rpm = 900 + throttle * 2500;
+                } else if (moto) {
+                    // CVT scooter / automatic bike: engine revs with the throttle, centrifugal clutch
+                    rpm = 1600 + throttle * 6500 + Math.min(1f, v / max) * 1500;
+                    if (handbrake) stalled = true;      // side-stand switch
                 } else {
                     rpm = 800 + (v / max) * 4000 + throttle * 1200;
                 }
                 a += throttle * acc;
                 // automatic (and 1st gear) creep
-                if (!clutch && (!manual || gear == 1) && throttle < 0.05f && v < 1.7f && brake < 0.05f) a += 0.6f;
+                if (!clutch && (!manual && !moto || manual && gear == 1) && throttle < 0.05f && v < 1.7f && brake < 0.05f) a += 0.6f;
             } else if (inReverse()) {
                 if (!(manual && clutch)) {
                     a -= throttle * 1.6f;

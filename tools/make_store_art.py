@@ -2,14 +2,17 @@ import sys, math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 store = sys.argv[1]
 raw = store + '/raw/'
-# --- screenshots: crop 2220x1080 -> 2160x1080 (max 2:1) ---
+# --- screenshots: Play wants 16:9; pad the 2220x1080 captures to 2224x1251 with the app background ---
 import glob, os
 for old in glob.glob(store + '/screenshots/*.png'): os.remove(old)
 for i, f in enumerate(['m_a2', 'a2_ride', 'a2_helmet', 'a2_gear', 'l1', 'm_b', 'a2_guide', 'a2_quiz'], 1):
     im = Image.open(raw + f + '.png').convert('RGB')
     w, h = im.size
-    nw = min(w, 2 * h)
-    im.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h)).save(f'{store}/screenshots/{i:02d}-{f}.png')
+    cw = (w + 15) // 16 * 16
+    ch = cw * 9 // 16
+    canvas = Image.new('RGB', (cw, ch), (8, 17, 28))
+    canvas.paste(im, ((cw - w) // 2, (ch - h) // 2))
+    canvas.save(f'{store}/screenshots/{i:02d}-{f}.png')
 # the icon (store/icon-512.png) is drawn by tools/make_icon.py
 # --- feature graphic 1024x500 ---
 bg = Image.open(raw + 'a2_ride.png').convert('RGB')
